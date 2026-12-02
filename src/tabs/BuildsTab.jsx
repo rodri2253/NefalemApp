@@ -10,7 +10,6 @@ const MODES = [
     id: 'gank',
     label: 'Gankeo',
     full: img('gank-completo'),
-    credit: 'Imagen de Cuchillo007',
     roles: [
       { id: 'dps', label: 'DPS', image: img('gank-dps') },
       { id: 'healer', label: 'Healer', image: img('gank-healer') },
@@ -81,7 +80,6 @@ export default function BuildsTab() {
           <img src={role.image} alt={`Builds de ${mode.label}: ${role.label}`} className="builds-img" />
         </a>
         <div className="builds-foot muted">
-          <span>{mode.credit || ""}</span>
           <a href={mode.full} target="_blank" rel="noopener noreferrer">
             Ver imagen completa de {mode.label}
           </a>

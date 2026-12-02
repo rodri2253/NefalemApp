@@ -326,4 +326,4 @@ tr.open { background: var(--panel-2); }
 .builds-view { padding: 16px; text-align: center; }
 .builds-view h3 { margin: 0 0 12px; font-size: 18px; color: var(--gold); text-align: left; }
 .builds-img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 8px; }
-.builds-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 13px; }
+.builds-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; font-size: 13px; }
