@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense, Fragment } from 'react';
 import MarketTab from './tabs/MarketTab.jsx';
 import RefiningTab from './tabs/RefiningTab.jsx';
 import CraftingTab from './tabs/CraftingTab.jsx';
@@ -9,13 +9,14 @@ const ClipsTab = lazy(() => import('./tabs/ClipsTab.jsx'));
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Para añadir una pestaña nueva: crea el componente en src/tabs y añádelo aquí
+// separated: dibuja una línea divisoria entre esta pestaña y las siguientes
 const TABS = [
+  { id: 'rules', label: 'Reglas', component: RulesTab, separated: true },
   { id: 'market', label: 'Mercado', component: MarketTab },
   { id: 'refining', label: 'Refinado', component: RefiningTab },
   { id: 'crafting', label: 'Crafteo', component: CraftingTab },
   { id: 'fishing', label: 'Pesca', component: FishingTab },
   { id: 'clips', label: 'Clips', component: ClipsTab },
-  { id: 'rules', label: 'Reglas', component: RulesTab },
 ];
 const TAB_KEY = 'nefalem.tab';
 const KOFI_URL = 'https://ko-fi.com/rodri2253';
@@ -56,15 +57,17 @@ export default function App() {
         </div>
         <nav className="tabs" role="tablist">
           {TABS.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={active === t.id}
-              className={`tab ${active === t.id ? 'active' : ''}`}
-              onClick={() => setActive(t.id)}
-            >
-              {t.label}
-            </button>
+            <Fragment key={t.id}>
+              <button
+                role="tab"
+                aria-selected={active === t.id}
+                className={`tab ${active === t.id ? 'active' : ''}`}
+                onClick={() => setActive(t.id)}
+              >
+                {t.label}
+              </button>
+              {t.separated && <span className="tabs-sep" aria-hidden="true" />}
+            </Fragment>
           ))}
         </nav>
         <KofiButton className="topbar-kofi" />
