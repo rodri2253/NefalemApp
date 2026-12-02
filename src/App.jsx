@@ -5,8 +5,29 @@ import CraftingTab from './tabs/CraftingTab.jsx';
 import FishingTab from './tabs/FishingTab.jsx';
 import RulesTab from './tabs/RulesTab.jsx';
 import BuildsTab from './tabs/BuildsTab.jsx';
+// Si la página se abrió antes de publicar una versión nueva, los archivos que se cargan
+// al vuelo ya no existen con ese nombre: recargamos una vez para traer la versión nueva.
+const RELOAD_KEY = 'nefalem.chunkReload';
+function lazyWithReload(load) {
+  return lazy(() =>
+    load()
+      .then((mod) => {
+        sessionStorage.removeItem(RELOAD_KEY);
+        return mod;
+      })
+      .catch((err) => {
+        if (!sessionStorage.getItem(RELOAD_KEY)) {
+          sessionStorage.setItem(RELOAD_KEY, '1');
+          window.location.reload();
+          return new Promise(() => {}); // se queda en «Cargando…» hasta que recarga
+        }
+        sessionStorage.removeItem(RELOAD_KEY);
+        throw err;
+      }),
+  );
+}
 // Clips se carga sólo al abrir la pestaña (incluye la librería de Supabase)
-const ClipsTab = lazy(() => import('./tabs/ClipsTab.jsx'));
+const ClipsTab = lazyWithReload(() => import('./tabs/ClipsTab.jsx'));
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Para añadir una pestaña nueva: crea el componente en src/tabs y añádelo aquí
