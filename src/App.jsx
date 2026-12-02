@@ -4,6 +4,7 @@ import RefiningTab from './tabs/RefiningTab.jsx';
 import CraftingTab from './tabs/CraftingTab.jsx';
 import FishingTab from './tabs/FishingTab.jsx';
 import RulesTab from './tabs/RulesTab.jsx';
+import BuildsTab from './tabs/BuildsTab.jsx';
 // Clips se carga sólo al abrir la pestaña (incluye la librería de Supabase)
 const ClipsTab = lazy(() => import('./tabs/ClipsTab.jsx'));
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -11,7 +12,8 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 // Para añadir una pestaña nueva: crea el componente en src/tabs y añádelo aquí
 // separated: dibuja una línea divisoria entre esta pestaña y las siguientes
 const TABS = [
-  { id: 'rules', label: 'Reglas', component: RulesTab, separated: true },
+  { id: 'rules', label: 'Reglas', component: RulesTab },
+  { id: 'builds', label: 'Builds', component: BuildsTab, separated: true },
   { id: 'market', label: 'Mercado', component: MarketTab },
   { id: 'refining', label: 'Refinado', component: RefiningTab },
   { id: 'crafting', label: 'Crafteo', component: CraftingTab },
