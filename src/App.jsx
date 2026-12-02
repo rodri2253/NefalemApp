@@ -12,7 +12,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <img src="/favicon.svg" alt="" className="brand-logo" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="brand-logo" />
           <div>
             <div className="brand-name">Nefalem App</div>
             <div className="brand-sub">Gremio Proyecto Nefalem · Albion Online</div>

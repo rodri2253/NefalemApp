@@ -64,7 +64,7 @@ export default function MarketTab() {
 
   // Cargar lista de objetos
   useEffect(() => {
-    fetch('/items.json')
+    fetch(`${import.meta.env.BASE_URL}items.json`)
       .then((r) => {
         if (!r.ok) throw new Error('No se pudo cargar la lista de objetos');
         return r.json();
