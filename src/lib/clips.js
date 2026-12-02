@@ -114,6 +114,21 @@ function decodeURIComponentSafe(s) {
   }
 }
 
+/**
+ * Aplica (o deshace) un «me gusta» en la lista local de clips y en el conjunto de clips que me gustan.
+ * Devuelve { clips, liked } nuevos sin modificar los anteriores.
+ */
+export function applyLike(clips, liked, clipId, like) {
+  const nextLiked = new Set(liked);
+  if (like) nextLiked.add(clipId);
+  else nextLiked.delete(clipId);
+  const delta = like ? 1 : -1;
+  const nextClips = clips.map((c) =>
+    c.id === clipId ? { ...c, like_count: Math.max(0, (c.like_count || 0) + delta) } : c
+  );
+  return { clips: nextClips, liked: nextLiked };
+}
+
 /** Valida el formulario de publicación. Devuelve el mensaje de error o null. */
 export function validateClip({ url, title, description, category }) {
   if (!parseClipUrl(url)) return 'El enlace no es válido. Usa un enlace de YouTube, Twitch (clip), Streamable o Medal.';
@@ -130,6 +145,7 @@ export function friendlyError(err) {
   const msg = String(err?.message || err || '');
   if (/límite de 10 clips/i.test(msg)) return 'Has llegado al límite de 10 clips al día. Prueba mañana.';
   if (/no puede publicar/i.test(msg)) return 'Tu cuenta no puede publicar clips. Habla con un administrador del gremio.';
+  if (/duplicate key|clip_likes_pkey/i.test(msg)) return 'Ya le habías dado me gusta a este clip.';
   if (/iniciar sesión|JWT|not authenticated/i.test(msg)) return 'Tu sesión ha caducado. Vuelve a iniciar sesión.';
   if (/clips_url_ok/.test(msg)) return 'El enlace no es válido.';
   if (/clips_title_ok/.test(msg)) return 'El título no es válido.';

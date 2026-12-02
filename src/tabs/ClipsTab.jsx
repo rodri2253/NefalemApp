@@ -7,6 +7,7 @@ import {
   DESCRIPTION_MAX,
   parseClipUrl,
   validateClip,
+  applyLike,
   friendlyError,
   timeSince,
 } from '../lib/clips.js';
@@ -15,7 +16,7 @@ import { ClipsHelp } from '../components/helpContent.jsx';
 import { Chip } from '../components/Chip.jsx';
 
 const PAGE = 12;
-const FIELDS = 'id,user_id,author_name,author_avatar,url,title,description,category,created_at';
+const FIELDS = 'id,user_id,author_name,author_avatar,url,title,description,category,created_at,like_count';
 
 // Sólo se muestran avatares alojados en Discord
 const safeAvatar = (url) => (typeof url === 'string' && url.startsWith('https://cdn.discordapp.com/') ? url : null);
@@ -62,6 +63,9 @@ function ClipsApp() {
   const [mine, setMine] = useState(false);
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useState(null);
+  const [sort, setSort] = useState('recent');
+  const [liked, setLiked] = useState(() => new Set());
+  const [pendingLikes, setPendingLikes] = useState(() => new Set());
 
   const user = session?.user || null;
 
@@ -110,15 +114,68 @@ function ClipsApp() {
 
   const buildQuery = useCallback(
     (from) => {
-      let q = supabase.from('clips').select(FIELDS).order('created_at', { ascending: false }).range(from, from + PAGE - 1);
+      let q = supabase.from('clips').select(FIELDS);
+      if (sort === 'top') q = q.order('like_count', { ascending: false });
+      q = q.order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + PAGE - 1);
       if (category !== 'all') q = q.eq('category', category);
       if (mine && user) q = q.eq('user_id', user.id);
       // En los filtros de PostgREST «*» hace de comodín (equivale a %)
       if (debounced) q = q.or(`title.ilike.*${debounced}*,author_name.ilike.*${debounced}*`);
       return q;
     },
-    [category, mine, user, debounced]
+    [category, mine, user, debounced, sort]
   );
+
+  // Qué clips de los cargados me gustan
+  const clipIdsKey = clips.map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!user || !clips.length) {
+      if (!user) setLiked(new Set());
+      return;
+    }
+    let active = true;
+    supabase
+      .from('clip_likes')
+      .select('clip_id')
+      .eq('user_id', user.id)
+      .in('clip_id', clips.map((c) => c.id))
+      .then(({ data, error: err }) => {
+        if (!active || err) return;
+        setLiked(new Set(data.map((d) => d.clip_id)));
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, clipIdsKey]);
+
+  const toggleLike = async (clip) => {
+    if (!user) {
+      setNotice('Inicia sesión con Discord para dar me gusta.');
+      setTimeout(() => setNotice(null), 4000);
+      return;
+    }
+    if (pendingLikes.has(clip.id)) return; // evita doble clic
+    const like = !liked.has(clip.id);
+    // Se actualiza al momento y, si falla, se deshace
+    const optimistic = applyLike(clips, liked, clip.id, like);
+    setClips(optimistic.clips);
+    setLiked(optimistic.liked);
+    setPendingLikes((p) => new Set(p).add(clip.id));
+    const { error: err } = like
+      ? await supabase.from('clip_likes').insert({ clip_id: clip.id })
+      : await supabase.from('clip_likes').delete().eq('clip_id', clip.id).eq('user_id', user.id);
+    setPendingLikes((p) => {
+      const n = new Set(p);
+      n.delete(clip.id);
+      return n;
+    });
+    if (err && !(like && /duplicate key/i.test(err.message))) {
+      setClips((c) => applyLike(c, new Set(), clip.id, !like).clips);
+      setLiked((l) => applyLike([], l, clip.id, !like).liked);
+      setError(friendlyError(err));
+    }
+  };
 
   // Carga inicial / al cambiar filtros
   useEffect(() => {
@@ -256,6 +313,10 @@ function ClipsApp() {
               <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Sólo los míos
             </label>
           )}
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordenar clips">
+            <option value="recent">Más recientes</option>
+            <option value="top">Más gustados</option>
+          </select>
           <input
             type="search"
             placeholder="Buscar por título o autor"
@@ -284,6 +345,10 @@ function ClipsApp() {
             canBan={isAdmin && clip.user_id !== user?.id}
             onDelete={() => remove(clip)}
             onBan={() => ban(clip)}
+            liked={liked.has(clip.id)}
+            likePending={pendingLikes.has(clip.id)}
+            loggedIn={!!user}
+            onLike={() => toggleLike(clip)}
           />
         ))}
       </div>
@@ -396,7 +461,7 @@ function PublishForm({ onPublished }) {
   );
 }
 
-function ClipCard({ clip, canDelete, canBan, onDelete, onBan }) {
+function ClipCard({ clip, canDelete, canBan, onDelete, onBan, liked, likePending, loggedIn, onLike }) {
   const parsed = useMemo(() => parseClipUrl(clip.url), [clip.url]);
   const [playing, setPlaying] = useState(false);
   const embedUrl = parsed?.embed ? parsed.embed(window.location.hostname) : null;
@@ -440,20 +505,30 @@ function ClipCard({ clip, canDelete, canBan, onDelete, onBan }) {
             </a>
           )}
         </div>
-        {(canDelete || canBan) && (
-          <div className="clip-actions">
-            {canDelete && (
-              <button className="btn small ghost" onClick={onDelete}>
-                Borrar
-              </button>
-            )}
-            {canBan && (
-              <button className="btn small ghost danger" onClick={onBan}>
-                Vetar autor
-              </button>
-            )}
-          </div>
-        )}
+        <div className="clip-actions">
+          <button
+            type="button"
+            className={`like-btn ${liked ? 'liked' : ''}`}
+            onClick={onLike}
+            disabled={likePending}
+            aria-pressed={liked}
+            title={loggedIn ? (liked ? 'Quitar me gusta' : 'Me gusta') : 'Inicia sesión para dar me gusta'}
+          >
+            <span aria-hidden="true">{liked ? '♥' : '♡'}</span> {(clip.like_count || 0).toLocaleString('es-ES')}
+            <span className="sr-only"> me gusta</span>
+          </button>
+          <span className="spacer" />
+          {canDelete && (
+            <button className="btn small ghost" onClick={onDelete}>
+              Borrar
+            </button>
+          )}
+          {canBan && (
+            <button className="btn small ghost danger" onClick={onBan}>
+              Vetar autor
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

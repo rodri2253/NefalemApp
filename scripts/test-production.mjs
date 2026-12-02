@@ -272,6 +272,24 @@ console.log('Clips:');
     ])
       assert.equal(parseClipUrl(bad), null, bad);
   });
+  const { applyLike } = await import('../src/lib/clips.js');
+  const base = [
+    { id: 'a', like_count: 2 },
+    { id: 'b', like_count: 0 },
+  ];
+  check('Me gusta: suma 1 y lo marca, sin tocar los demás clips ni la lista original', () => {
+    const r = applyLike(base, new Set(), 'a', true);
+    assert.equal(r.clips[0].like_count, 3);
+    assert.equal(r.clips[1].like_count, 0);
+    assert.ok(r.liked.has('a'));
+    assert.equal(base[0].like_count, 2);
+  });
+  check('Quitar me gusta: resta 1 y lo desmarca', () => {
+    const r = applyLike(base, new Set(['a']), 'a', false);
+    assert.equal(r.clips[0].like_count, 1);
+    assert.ok(!r.liked.has('a'));
+  });
+  check('El contador nunca baja de 0', () => assert.equal(applyLike(base, new Set(), 'b', false).clips[1].like_count, 0));
   check('Formulario: valida título, descripción y categoría', () => {
     const ok = { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Gank épico', description: '', category: 'gank' };
     assert.equal(validateClip(ok), null);

@@ -163,6 +163,10 @@ export function ClipsHelp() {
       <ul>
         <li>Pulsa ▶ para reproducirlo aquí mismo (los de Medal se abren en su web).</li>
         <li>Filtra por categoría (PvP, ZvZ, Gank…), busca por título o autor, o marca «Sólo los míos».</li>
+        <li>
+          Pulsa <b>♡</b> para dar me gusta (y otra vez para quitarlo). Ordena por «Más gustados» para ver los mejores.
+          Hace falta iniciar sesión; cada persona cuenta una vez por clip.
+        </li>
       </ul>
       <h4>Normas</h4>
       <ul>

@@ -150,6 +150,10 @@ create policy "banned_admin_all" on public.banned
   with check (public.is_admin());
 
 -- =====================================================================
+-- DESPUÉS: ejecuta también supabase/migrations/002_likes.sql («me gusta»).
+-- =====================================================================
+
+-- =====================================================================
 -- HACERTE ADMINISTRADOR (después de iniciar sesión una vez en la app):
 --   1. Supabase → Authentication → Users → copia tu "User UID".
 --   2. Ejecuta (cambiando el UID):
