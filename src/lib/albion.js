@@ -90,7 +90,8 @@ export function parseItems(raw, lang = 'en') {
       tier,
       enchant,
       category: categoryOf(id),
-      search: normalize(`${es} ${en} ${id}`),
+      search: normalize(`${es} ${en}`),
+      idSearch: id.toLowerCase(),
       base: id.replace(/^T\d_/, '').replace(/@\d+$/, ''),
     };
   });
@@ -120,6 +121,14 @@ export function compareItems(a, b) {
     a.tier - b.tier ||
     a.enchant - b.enchant
   );
+}
+
+/**
+ * ¿Coincide el objeto con las palabras buscadas? Se busca en los nombres (inglés y español).
+ * Si una palabra parece un identificador interno (lleva «_», p. ej. «t4_bag»), se busca también en el id.
+ */
+export function matchesSearch(item, words) {
+  return words.every((w) => item.search.includes(w) || (w.includes('_') && item.idSearch.includes(w)));
 }
 
 export function normalize(s) {

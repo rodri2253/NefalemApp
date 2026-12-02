@@ -7,6 +7,8 @@ import ProductionSettings from '../components/ProductionSettings.jsx';
 import ProfitTable from '../components/ProfitTable.jsx';
 import ProductionToolbar, { sortRows } from '../components/ProductionToolbar.jsx';
 import { Chip } from '../components/Chip.jsx';
+import TabHeader from '../components/TabHeader.jsx';
+import { RefiningHelp } from '../components/helpContent.jsx';
 
 const TIERS = [2, 3, 4, 5, 6, 7, 8];
 const VIEW_KEY = 'nefalem.refining.view';
@@ -90,14 +92,11 @@ export default function RefiningTab() {
 
   return (
     <section className="production">
-      <div className="intro">
-        <h2>Refinado</h2>
-        <p>
-          Calcula el beneficio de refinar cada recurso: compra la materia prima y el refinado del tier anterior donde
-          estén más baratos, refina en la ciudad con bonus y vende donde más se paga. Pulsa una fila para ver el
-          desglose y la lista de la compra.
-        </p>
-      </div>
+      <TabHeader
+        title="Refinado"
+        subtitle="Qué refinar para ganar más, y dónde comprar, refinar y vender. Pulsa una fila para ver el desglose."
+        help={<RefiningHelp />}
+      />
 
       <div className="panel filters">
         <div className="filter-row">

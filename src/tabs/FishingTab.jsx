@@ -18,6 +18,8 @@ import ProductionSettings from '../components/ProductionSettings.jsx';
 import ProfitTable from '../components/ProfitTable.jsx';
 import ProductionToolbar, { sortRows } from '../components/ProductionToolbar.jsx';
 import { Chip } from '../components/Chip.jsx';
+import TabHeader from '../components/TabHeader.jsx';
+import { FishingHelp } from '../components/helpContent.jsx';
 
 const VIEW_KEY = 'nefalem.fishing.view';
 const DEFAULT_VIEW = {
@@ -180,14 +182,11 @@ export default function FishingTab() {
 
   return (
     <section className="production fishing">
-      <div className="intro">
-        <h2>Pesca</h2>
-        <p>
-          Decide qué peces conviene <strong>trocear</strong> y cuáles <strong>vender</strong> directamente, calcula las
-          salsas de pescado (.1, .2 y .3) y el beneficio de los platos de pescado. Todos los precios son en directo y se
-          eligen las mejores ciudades para comprar y vender.
-        </p>
-      </div>
+      <TabHeader
+        title="Pesca"
+        subtitle="Qué peces trocear y cuáles vender, las salsas .1, .2 y .3 en cada ciudad y los platos de pescado."
+        help={<FishingHelp />}
+      />
 
       <ProductionSettings
         settings={settings}
@@ -195,40 +194,55 @@ export default function FishingTab() {
         craftCity={view.craftCity}
         onCraftCity={setV('craftCity')}
         cityHint="Automático: Caerleon (bonus de comida) para los platos"
-      />
-
-      <div className="panel filters">
-        <div className="filter-row">
-          <div className="field">
-            <span title="Ni trocear ni hacer salsas usan foco">Retorno al trocear y hacer salsas</span>
-            <div className="chips">
-              {RRR_PRESETS.map((p) => (
-                <Chip key={p.value} active={Number(view.rrr) === p.value} onClick={() => setV('rrr')(p.value)}>
-                  {p.label}
-                </Chip>
-              ))}
-              <label className="inline-input">
-                Otro:
-                <input
-                  type="number"
-                  min="0"
-                  max="95"
-                  step="0.01"
-                  value={view.rrr}
-                  onChange={(e) => setV('rrr')(e.target.value === '' ? 0 : Number(e.target.value))}
-                  style={{ width: 80 }}
-                />
-                %
-              </label>
+        extraSummary={`Retorno troceo ${fmt1(Number(view.rrr) || 0)} %`}
+        extra={
+          <div className="filter-row" style={{ marginTop: 12 }}>
+            <div className="field">
+              <span title="Ni trocear ni hacer salsas usan foco">Retorno al trocear y hacer salsas</span>
+              <div className="chips">
+                {RRR_PRESETS.map((p) => (
+                  <Chip key={p.value} active={Number(view.rrr) === p.value} onClick={() => setV('rrr')(p.value)}>
+                    {p.label}
+                  </Chip>
+                ))}
+                <label className="inline-input">
+                  Otro:
+                  <input
+                    type="number"
+                    min="0"
+                    max="95"
+                    step="0.01"
+                    value={view.rrr}
+                    onChange={(e) => setV('rrr')(e.target.value === '' ? 0 : Number(e.target.value))}
+                    style={{ width: 80 }}
+                  />
+                  %
+                </label>
+              </div>
             </div>
           </div>
-        </div>
-        <p className="note">
-          Ni trocear ni hacer salsas gastan foco (sus recetas no tienen coste de foco). Por defecto se usa el retorno
-          base de una ciudad real (bonus 18 % → 15,25 %); en islas y refugios no hay retorno. Si en el juego ves otro
-          valor, ponlo en «Otro».
-        </p>
-      </div>
+        }
+      />
+
+      <nav className="section-nav" aria-label="Secciones de pesca">
+        {[
+          ['pesca-salsas', 'Salsas'],
+          ['pesca-ciudades', 'Por ciudad'],
+          ['pesca-peces', 'Peces: trocear o vender'],
+          ['pesca-platos', 'Platos'],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
 
       <ProductionToolbar
         view={view}
@@ -248,7 +262,7 @@ export default function FishingTab() {
       {fishing && (
         <div className={loading ? 'is-loading' : ''}>
           {/* ---------- SALSAS ---------- */}
-          <h3 className="section-title">Salsas de pescado</h3>
+          <h3 id="pesca-salsas" className="section-title fish-section">Salsas de pescado</h3>
           <div className="panel table-wrap">
             <table className="price-table profit-table">
               <thead>
@@ -323,7 +337,7 @@ export default function FishingTab() {
           {byCity && <CityComparison data={byCity} names={names} lang={lang} settings={settings} rrr={rrr} />}
 
           {/* ---------- PECES ---------- */}
-          <h3 className="section-title">Peces: ¿trocear o vender?</h3>
+          <h3 id="pesca-peces" className="section-title fish-section">Peces: ¿trocear o vender?</h3>
           <div className="toolbar">
             <div className="chips">
               {FISH_FILTERS.map((f) => (
@@ -416,7 +430,7 @@ export default function FishingTab() {
           </div>
 
           {/* ---------- PLATOS ---------- */}
-          <h3 className="section-title">Platos de pescado y comida con salsa</h3>
+          <h3 id="pesca-platos" className="section-title fish-section">Platos de pescado y comida con salsa</h3>
           <div className="toolbar">
             <div className="chips">
               <Chip active={view.dishes === 'fish'} onClick={() => setV('dishes')('fish')}>
@@ -471,7 +485,7 @@ function CityComparison({ data, names, lang, settings, rrr }) {
 
   return (
     <>
-      <h3 className="section-title">Salsas, trozos y algas: precios en cada ciudad</h3>
+      <h3 id="pesca-ciudades" className="section-title fish-section">Salsas, trozos y algas: precios en cada ciudad</h3>
 
       {/* Resumen de cada salsa */}
       <div className="cards">

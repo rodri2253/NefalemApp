@@ -11,14 +11,18 @@ import {
   parseItems,
   compareItems,
   normalize,
+  matchesSearch,
   iconUrl,
   fetchPrices,
   formatSilver,
   timeAgo,
   ageClass,
 } from '../lib/albion.js';
+import TabHeader from '../components/TabHeader.jsx';
+import { MarketHelp } from '../components/helpContent.jsx';
 
 const PAGE_SIZE = 30;
+const SUGGESTIONS = ['bag', 'planks', 'broadsword', 'healing potion', 'swiftclaw', 'fish sauce'];
 const STORAGE_KEY = 'nefalem.market.filters';
 
 const DEFAULTS = {
@@ -59,6 +63,7 @@ export default function MarketTab() {
   const [error, setError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [more, setMore] = useState(false);
 
   const search = useDebounced(filters.search, 300);
 
@@ -84,19 +89,23 @@ export default function MarketTab() {
     setPage(0);
   };
 
+  // Sin búsqueda ni filtros no se lista nada: se muestra una pantalla de inicio con sugerencias
+  const idle =
+    !search.trim() && filters.category === 'all' && filters.tier === 'all' && filters.enchant === 'all';
+
   const filtered = useMemo(() => {
-    if (!items) return [];
+    if (!items || idle) return [];
     const words = normalize(search).split(/\s+/).filter(Boolean);
     const res = items.filter(
       (it) =>
         (filters.category === 'all' || it.category === filters.category) &&
         (filters.tier === 'all' || it.tier === Number(filters.tier)) &&
         (filters.enchant === 'all' || it.enchant === Number(filters.enchant)) &&
-        words.every((w) => it.search.includes(w))
+        matchesSearch(it, words)
     );
     res.sort(compareItems);
     return res;
-  }, [items, search, filters.category, filters.tier, filters.enchant]);
+  }, [items, idle, search, filters.category, filters.tier, filters.enchant]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageItems = useMemo(
@@ -143,6 +152,11 @@ export default function MarketTab() {
 
   return (
     <section className="market">
+      <TabHeader
+        title="Mercado"
+        subtitle="Busca cualquier objeto y compara su precio en todas las ciudades."
+        help={<MarketHelp />}
+      />
       <div className="panel filters">
         <div className="filter-row">
           <label className="field grow">
@@ -165,26 +179,6 @@ export default function MarketTab() {
                 </option>
               ))}
               <option value="other">Otros</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Servidor</span>
-            <select value={filters.server} onChange={(e) => set('server')(e.target.value)}>
-              {Object.entries(SERVERS).map(([k, s]) => (
-                <option key={k} value={k}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Nombres</span>
-            <select value={filters.lang} onChange={(e) => set('lang')(e.target.value)}>
-              {LANGUAGES.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
             </select>
           </label>
         </div>
@@ -221,38 +215,62 @@ export default function MarketTab() {
               ))}
             </div>
           </div>
-          <label className="field">
-            <span>Calidad</span>
-            <select value={filters.quality} onChange={(e) => set('quality')(Number(e.target.value))}>
-              {QUALITIES.map((q) => (
-                <option key={q.value} value={q.value}>
-                  {q.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="actions">
+            <button type="button" className="more-toggle" onClick={() => setMore(!more)} aria-expanded={more}>
+              {more ? 'Menos filtros ▲' : 'Más filtros ▼'}
+            </button>
+            <button className="btn ghost" onClick={resetFilters}>
+              Limpiar
+            </button>
+          </div>
         </div>
 
-        <div className="filter-row">
-          <div className="field grow">
-            <span>Ciudades</span>
-            <div className="chips">
-              {CITIES.map((c) => (
-                <Chip key={c} active={filters.cities.includes(c)} onClick={() => toggleCity(c)}>
-                  {CITY_SHORT[c]}
-                </Chip>
-              ))}
+        {more && (
+          <div className="more-filters">
+            <div className="filter-row">
+              <label className="field">
+                <span>Servidor</span>
+                <select value={filters.server} onChange={(e) => set('server')(e.target.value)}>
+                  {Object.entries(SERVERS).map(([k, s]) => (
+                    <option key={k} value={k}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Calidad</span>
+                <select value={filters.quality} onChange={(e) => set('quality')(Number(e.target.value))}>
+                  {QUALITIES.map((q) => (
+                    <option key={q.value} value={q.value}>
+                      {q.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Nombres</span>
+                <select value={filters.lang} onChange={(e) => set('lang')(e.target.value)}>
+                  {LANGUAGES.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="field">
+              <span>Ciudades</span>
+              <div className="chips">
+                {CITIES.map((c) => (
+                  <Chip key={c} active={filters.cities.includes(c)} onClick={() => toggleCity(c)}>
+                    {CITY_SHORT[c]}
+                  </Chip>
+                ))}
+              </div>
             </div>
           </div>
-          <div className="actions">
-            <button className="btn ghost" onClick={resetFilters}>
-              Limpiar filtros
-            </button>
-            <button className="btn" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
-              {loading ? 'Cargando…' : 'Actualizar precios'}
-            </button>
-          </div>
-        </div>
+        )}
       </div>
 
       <div className="status-bar">
@@ -260,6 +278,8 @@ export default function MarketTab() {
           <span className="error">{itemsError}</span>
         ) : !items ? (
           <span>Cargando lista de objetos…</span>
+        ) : idle ? (
+          <span>{items.length.toLocaleString('es-ES')} objetos disponibles</span>
         ) : (
           <span>
             <strong>{filtered.length.toLocaleString('es-ES')}</strong> objetos encontrados
@@ -269,6 +289,9 @@ export default function MarketTab() {
         <span className="legend">
           <i className="dot age-fresh" /> &lt; 6 h <i className="dot age-mid" /> &lt; 24 h{' '}
           <i className="dot age-old" /> más antiguo
+          <button className="btn small" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
+            {loading ? 'Cargando…' : '↻ Actualizar precios'}
+          </button>
         </span>
       </div>
 
@@ -278,7 +301,24 @@ export default function MarketTab() {
         <div className="panel empty">Selecciona al menos una ciudad para ver precios.</div>
       )}
 
-      {items && filtered.length === 0 && (
+      {items && idle && (
+        <div className="panel empty start">
+          <p>
+            <strong>Escribe el nombre de un objeto</strong> o elige una categoría, un tier o un encantamiento para ver sus
+            precios en todas las ciudades.
+          </p>
+          <div className="chips center">
+            <span className="muted">Prueba con:</span>
+            {SUGGESTIONS.map((s) => (
+              <Chip key={s} onClick={() => set('search')(s)}>
+                {s}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {items && !idle && filtered.length === 0 && (
         <div className="panel empty">No hay objetos que coincidan con los filtros.</div>
       )}
 

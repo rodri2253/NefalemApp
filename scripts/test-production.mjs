@@ -118,6 +118,20 @@ const { sortRows } = await import('../src/lib/sort.js');
   });
 }
 
+console.log('Buscador:');
+{
+  const { parseItems, matchesSearch, normalize } = await import('../src/lib/albion.js');
+  const items = parseItems([
+    ['T4_BAG', 'Bolsa del iniciado', "Adept's Bag"],
+    ['T5_LOOTBAG_1V1_ARENA_RANK_UP_BRONZE1', 'Cofre de Arena 1v1 - Bronce I', '1v1 Arena Chest - Bronze I'],
+  ]);
+  const find = (q) => items.filter((it) => matchesSearch(it, normalize(q).split(/\s+/).filter(Boolean))).map((i) => i.id);
+  check('«bag» encuentra la bolsa y no el cofre de arena (cuyo id contiene LOOTBAG)', () => assert.deepEqual(find('bag'), ['T4_BAG']));
+  check('Busca en español sin tildes: «bolsa iniciado»', () => assert.deepEqual(find('bolsa iniciado'), ['T4_BAG']));
+  check('Un id interno con «_» también funciona: «t5_lootbag»', () =>
+    assert.deepEqual(find('t5_lootbag'), ['T5_LOOTBAG_1V1_ARENA_RANK_UP_BRONZE1']));
+}
+
 console.log('Pesca:');
 const { analyzeSauces, analyzeFish } = await import('../src/lib/fishing.js');
 const fishing = {

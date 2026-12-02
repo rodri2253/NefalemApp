@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TIERS, ENCHANTS, normalize } from '../lib/albion.js';
+import { TIERS, ENCHANTS, normalize, matchesSearch } from '../lib/albion.js';
 import { loadNames, loadRecipes, tierOf, enchantOf } from '../lib/data.js';
 import { CRAFT_CATEGORIES, evaluate, loadSettings, saveSettings } from '../lib/production.js';
 import { usePrices } from '../lib/usePrices.js';
@@ -7,6 +7,8 @@ import ProductionSettings from '../components/ProductionSettings.jsx';
 import ProfitTable from '../components/ProfitTable.jsx';
 import ProductionToolbar, { sortRows } from '../components/ProductionToolbar.jsx';
 import { Chip } from '../components/Chip.jsx';
+import TabHeader from '../components/TabHeader.jsx';
+import { CraftingHelp } from '../components/helpContent.jsx';
 
 // Límite de recetas que se comparan a la vez (para no saturar la API de precios)
 const MAX_ROWS = 250;
@@ -65,8 +67,8 @@ export default function CraftingTab() {
       if (view.enchant !== 'all' && enchantOf(id) !== view.enchant) return false;
       if (words.length) {
         const n = names.get(id);
-        const hay = normalize(`${n?.en || ''} ${n?.es || ''} ${id}`);
-        if (!words.every((w) => hay.includes(w))) return false;
+        const item = { search: normalize(`${n?.en || ''} ${n?.es || ''}`), idSearch: id.toLowerCase() };
+        if (!matchesSearch(item, words)) return false;
       }
       return true;
     }).sort(([a, ra], [b, rb]) => ra[0].localeCompare(rb[0]) || baseOf(a).localeCompare(baseOf(b)) || tierOf(a) - tierOf(b) || enchantOf(a) - enchantOf(b));
@@ -109,14 +111,11 @@ export default function CraftingTab() {
 
   return (
     <section className="production">
-      <div className="intro">
-        <h2>Crafteo</h2>
-        <p>
-          Compara el beneficio de fabricar cada objeto: materiales comprados donde estén más baratos, fabricación en la
-          ciudad con bonus de esa categoría y venta donde más se paga. Los artefactos y otros ingredientes especiales no
-          se devuelven. Pulsa una fila para ver el desglose.
-        </p>
-      </div>
+      <TabHeader
+        title="Crafteo"
+        subtitle="Qué fabricar para ganar más, con la ciudad de bonus de cada objeto. Pulsa una fila para ver el desglose."
+        help={<CraftingHelp />}
+      />
 
       <div className="panel filters">
         <div className="filter-row">
