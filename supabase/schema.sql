@@ -100,6 +100,16 @@ create trigger clips_before_insert
   before insert on public.clips
   for each row execute function public.clips_before_insert();
 
+-- ---------- Permisos de acceso a las tablas ----------
+-- (Los proyectos nuevos de Supabase no los conceden solos; las reglas RLS de abajo deciden qué filas.)
+
+grant usage on schema public to anon, authenticated;
+grant select on public.clips to anon, authenticated;
+grant insert, delete on public.clips to authenticated;
+grant select on public.admins to authenticated;
+grant select, insert, delete on public.banned to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- ---------- Seguridad (Row Level Security) ----------
 
 alter table public.clips  enable row level security;
