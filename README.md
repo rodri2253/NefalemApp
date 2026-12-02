@@ -12,6 +12,8 @@ Aplicación del gremio **Proyecto Nefalem** (Albion Online).
 
 - **Pesca**: para los 41 peces (16 comunes, 24 raros y el tiburón) indica si conviene **trocearlos o venderlos enteros**, las tres salsas de pescado (.1 Básica = 15 trozos + 1 alga, .2 Elaborada = 45 + 3, .3 Especial = 135 + 9) con su coste y profit, y el beneficio de los platos de pescado y de toda la comida que usa salsa (.1/.2/.3).
 
+- **Clips**: muro de clips del gremio (YouTube, Twitch, Streamable y Medal). Cualquiera los ve; para subir hay que iniciar sesión con Discord. Cada uno borra los suyos; los administradores borran cualquiera y pueden vetar. Límite de 10 clips al día por persona. Necesita Supabase (ver «Configurar los clips»).
+
 En Refinado, Crafteo y Pesca, al pulsar una fila se ve el desglose: ingredientes, ciudad de compra de cada uno, cantidad tras el retorno, tasa de estación, ingreso neto y la lista de la compra para la cantidad que quieras producir.
 
 ### Cómo se calcula el profit
@@ -47,6 +49,16 @@ npm.cmd run dev
 - Pruebas del motor de cálculo: `npm test`.
 - Cada `git push` a `main` publica la web automáticamente (GitHub Actions → GitHub Pages).
 - Para añadir una pestaña: crea el componente en `src/tabs/` y regístralo en `TABS` dentro de `src/App.jsx`.
+
+## Configurar los clips (Supabase + Discord)
+
+1. Crea un proyecto en [supabase.com](https://supabase.com) (gratis).
+2. **SQL Editor → New query**: pega el contenido de `supabase/schema.sql` y pulsa **Run**.
+3. En [Discord Developer Portal](https://discord.com/developers/applications) crea una aplicación → **OAuth2** → copia *Client ID* y *Client Secret* y añade como *Redirect* `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
+4. En Supabase → **Authentication → Sign In / Providers → Discord**: actívalo y pega el Client ID y el Client Secret.
+5. En Supabase → **Authentication → URL Configuration**: *Site URL* `https://rodri2253.github.io/NefalemApp/` y en *Redirect URLs* añade también `http://localhost:5173/`.
+6. Copia *Project URL* y la clave *anon public* (Project Settings → API) en `src/config.js`. Son públicas por diseño; **nunca** pongas la clave `service_role` ni el secreto de Discord.
+7. Inicia sesión una vez en la app y hazte administrador con el SQL del final de `supabase/schema.sql`.
 
 ## Fuentes
 

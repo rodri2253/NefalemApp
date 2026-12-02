@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import MarketTab from './tabs/MarketTab.jsx';
 import RefiningTab from './tabs/RefiningTab.jsx';
 import CraftingTab from './tabs/CraftingTab.jsx';
 import FishingTab from './tabs/FishingTab.jsx';
+// Clips se carga sólo al abrir la pestaña (incluye la librería de Supabase)
+const ClipsTab = lazy(() => import('./tabs/ClipsTab.jsx'));
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Para añadir una pestaña nueva: crea el componente en src/tabs y añádelo aquí
@@ -11,6 +13,7 @@ const TABS = [
   { id: 'refining', label: 'Refinado', component: RefiningTab },
   { id: 'crafting', label: 'Crafteo', component: CraftingTab },
   { id: 'fishing', label: 'Pesca', component: FishingTab },
+  { id: 'clips', label: 'Clips', component: ClipsTab },
 ];
 const TAB_KEY = 'nefalem.tab';
 const KOFI_URL = 'https://ko-fi.com/rodri2253';
@@ -66,7 +69,9 @@ export default function App() {
       </header>
       <main className="content">
         <ErrorBoundary key={active}>
-          <Current />
+          <Suspense fallback={<div className="panel empty">Cargando…</div>}>
+            <Current />
+          </Suspense>
         </ErrorBoundary>
       </main>
       <footer className="footer">

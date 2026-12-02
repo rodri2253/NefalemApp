@@ -147,6 +147,33 @@ export function CraftingHelp() {
   );
 }
 
+export function ClipsHelp() {
+  return (
+    <>
+      <p>Un muro con las mejores jugadas del gremio. Cualquiera puede verlos; para subir hace falta iniciar sesión con Discord.</p>
+      <h4>Cómo subir un clip</h4>
+      <ol>
+        <li>
+          Sube tu vídeo a <b>YouTube</b>, saca un <b>clip de Twitch</b>, o súbelo a <b>Streamable</b> o <b>Medal</b>.
+        </li>
+        <li>Pulsa «Iniciar sesión con Discord» y acepta.</li>
+        <li>Pulsa «＋ Subir un clip», pega el enlace, ponle un título y una categoría y publícalo.</li>
+      </ol>
+      <h4>Ver clips</h4>
+      <ul>
+        <li>Pulsa ▶ para reproducirlo aquí mismo (los de Medal se abren en su web).</li>
+        <li>Filtra por categoría (PvP, ZvZ, Gank…), busca por título o autor, o marca «Sólo los míos».</li>
+      </ul>
+      <h4>Normas</h4>
+      <ul>
+        <li>Máximo 10 clips al día por persona.</li>
+        <li>Puedes borrar tus propios clips. Los administradores del gremio pueden borrar cualquiera y vetar a quien no respete las normas.</li>
+        <li>Tu nombre y avatar salen de tu cuenta de Discord; la app no guarda tu correo ni tu contraseña.</li>
+      </ul>
+    </>
+  );
+}
+
 export function FishingHelp() {
   return (
     <>

@@ -230,4 +230,57 @@ check('Casillas «comprar aquí»: trozos más baratos en Caerleon, algas en Bre
   assert.equal(cmp.best.T1_SEAWEED.buy.city, 'Brecilien');
 });
 
+console.log('Clips:');
+{
+  const { parseClipUrl, validateClip } = await import('../src/lib/clips.js');
+  const yt = parseClipUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s');
+  check('YouTube normal → reproductor youtube-nocookie y miniatura', () => {
+    assert.equal(yt.provider, 'youtube');
+    assert.equal(yt.embed(), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0');
+    assert.equal(yt.url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  });
+  check('YouTube corto (youtu.be) y Shorts', () => {
+    assert.equal(parseClipUrl('https://youtu.be/dQw4w9WgXcQ?si=abc').id, 'dQw4w9WgXcQ');
+    assert.equal(parseClipUrl('https://youtube.com/shorts/dQw4w9WgXcQ').id, 'dQw4w9WgXcQ');
+  });
+  check('Clip de Twitch (dos formatos) con el dominio de la web como «parent»', () => {
+    const a = parseClipUrl('https://clips.twitch.tv/FunnyClipSlug-AbC123');
+    const b = parseClipUrl('https://www.twitch.tv/canal/clip/FunnyClipSlug-AbC123?filter=clips');
+    assert.equal(a.id, 'FunnyClipSlug-AbC123');
+    assert.equal(b.id, 'FunnyClipSlug-AbC123');
+    assert.equal(a.embed('rodri2253.github.io'), 'https://clips.twitch.tv/embed?clip=FunnyClipSlug-AbC123&parent=rodri2253.github.io&autoplay=true');
+  });
+  check('Streamable', () => assert.equal(parseClipUrl('https://streamable.com/abc12').embed(), 'https://streamable.com/e/abc12?autoplay=1'));
+  check('Medal: sólo enlace, sin reproductor', () => {
+    const m = parseClipUrl('https://medal.tv/games/albion-online/clips/abcDEF123/xyz');
+    assert.equal(m.provider, 'medal');
+    assert.equal(m.embed, null);
+  });
+  check('Rechaza: http, otras webs, javascript:, IDs falsos, enlaces de vídeo de Twitch que no son clips', () => {
+    for (const bad of [
+      'http://youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://evil.com/watch?v=dQw4w9WgXcQ',
+      'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ',
+      'javascript:alert(1)',
+      'https://www.youtube.com/watch?v=<script>',
+      'https://www.youtube.com/watch?v=short',
+      'https://www.twitch.tv/canal',
+      'https://clips.twitch.tv/"><img>',
+      '',
+      'no es un enlace',
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ' + 'x'.repeat(300),
+    ])
+      assert.equal(parseClipUrl(bad), null, bad);
+  });
+  check('Formulario: valida título, descripción y categoría', () => {
+    const ok = { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Gank épico', description: '', category: 'gank' };
+    assert.equal(validateClip(ok), null);
+    assert.match(validateClip({ ...ok, title: ' a ' }), /al menos 3/);
+    assert.match(validateClip({ ...ok, title: 'x'.repeat(101) }), /máximo 100/);
+    assert.match(validateClip({ ...ok, description: 'x'.repeat(301) }), /máximo 300/);
+    assert.match(validateClip({ ...ok, category: 'hack' }), /categoría/);
+    assert.match(validateClip({ ...ok, url: 'https://evil.com/x' }), /no es válido/);
+  });
+}
+
 console.log(`\n${n} pruebas superadas`);
