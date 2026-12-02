@@ -156,6 +156,23 @@ tr.open { background: var(--panel-2); }
 .note { color: var(--muted); font-size: 12px; margin: 0 0 12px; line-height: 1.5; }
 
 /* Pesca */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.card { padding: 14px 16px; }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.card dl { margin: 0; font-size: 13px; }
+.card dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 8px; }
+.card dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card dd .sub { font-weight: 400; color: var(--muted); font-size: 12px; }
+.city-matrix td.num { vertical-align: top; }
+.city-name { font-weight: 600; }
+.th-item { display: inline-flex; align-items: center; gap: 6px; }
+.cell-buy { background: rgba(79, 194, 122, 0.08); box-shadow: inset 0 0 0 1px rgba(79, 194, 122, 0.45); }
+.cell-sell { background: rgba(212, 166, 74, 0.08); box-shadow: inset 0 0 0 1px rgba(212, 166, 74, 0.45); }
+.cell-buy.cell-sell { background: rgba(150, 180, 100, 0.1); }
+.cell-tags { display: flex; gap: 4px; justify-content: flex-end; margin-top: 4px; flex-wrap: wrap; }
+.tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.3px; }
+.tag.buy { color: var(--green); border: 1px solid var(--green); }
+.tag.sell { color: var(--gold); border: 1px solid var(--gold); }
 .zone { color: var(--muted); font-size: 11px; }
 .section-title { margin: 22px 0 10px; font-size: 16px; color: var(--gold); }
 .section-title:first-child { margin-top: 4px; }

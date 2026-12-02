@@ -102,6 +102,11 @@ export default function ProfitTable({ rows, names, lang, quantity, focus, sellMo
                           {CITY_SHORT[r.sell.city]} · neto {fmt(r.sell.net)}
                         </div>
                         <Volume perDay={r.sell.perDay} avg={sellMode === 'history' ? null : r.sell.avg} quantity={quantity} />
+                        {r.sell.inflated && (
+                          <div className="sub warn" title={`El anuncio más barato (${formatSilver(r.sell.inflated)}) está muy por encima de lo que se vende de verdad; se usa la media de 7 días`}>
+                            anuncio inflado ({formatSilver(r.sell.inflated)}): se usa la media
+                          </div>
+                        )}
                       </>
                     ) : (
                       <span className="muted">sin datos</span>

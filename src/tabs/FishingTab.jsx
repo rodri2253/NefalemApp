@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CITY_SHORT, ENCHANTS, iconUrl, formatSilver, timeAgo, ageClass } from '../lib/albion.js';
+import { CITIES, CITY_SHORT, ENCHANTS, iconUrl, formatSilver, timeAgo, ageClass } from '../lib/albion.js';
 import { loadNames, loadRecipes, displayName, altName, tierOf, enchantOf } from '../lib/data.js';
-import { evaluate, loadSettings, saveSettings } from '../lib/production.js';
-import { analyzeFish, analyzeSauces, fishZone, FISH_FILTERS, CHOPS, SEAWEED, SAUCE_IDS } from '../lib/fishing.js';
+import { evaluate, loadSettings, saveSettings, INFLATED_FACTOR } from '../lib/production.js';
+import {
+  analyzeFish,
+  analyzeSauces,
+  compareByCity,
+  fishZone,
+  FISH_FILTERS,
+  CHOPS,
+  SEAWEED,
+  SAUCE_IDS,
+  SAUCE_LEVEL,
+} from '../lib/fishing.js';
 import { usePrices } from '../lib/usePrices.js';
 import ProductionSettings from '../components/ProductionSettings.jsx';
 import ProfitTable from '../components/ProfitTable.jsx';
@@ -57,6 +67,11 @@ function PriceLine({ p, history }) {
       <div className="sub">
         {CITY_SHORT[p.city]} · neto {fmt(p.net)}
       </div>
+      {p.inflated && (
+        <div className="sub warn" title="El anuncio más barato está muy por encima de lo que se vende de verdad; se usa la media de 7 días">
+          anuncio inflado ({fmt(p.inflated)}): se usa la media
+        </div>
+      )}
       {p.perDay != null ? (
         <div className="sub vol">~{fmt1(p.perDay)} vendidas/día</div>
       ) : (
@@ -102,31 +117,33 @@ export default function FishingTab() {
 
   const fishIds = useMemo(() => (fishing ? Object.keys(fishing.fish) : []), [fishing]);
   const historyIds = useMemo(
-    () => [...fishIds, CHOPS, ...SAUCE_IDS, ...dishes.map(([id]) => id)],
+    () => [...fishIds, CHOPS, SEAWEED, ...SAUCE_IDS, ...dishes.map(([id]) => id)],
     [fishIds, dishes]
   );
   const ids = useMemo(() => {
-    const set = new Set([...historyIds, SEAWEED]);
+    const set = new Set(historyIds);
     for (const [, r] of dishes) for (const [rid] of r[5]) set.add(rid);
     return [...set];
   }, [historyIds, dishes]);
-  const cities = useMemo(
-    () => [...new Set([...settings.buyCities, ...settings.sellCities])],
-    [settings.buyCities, settings.sellCities]
-  );
 
+  // En Pesca se piden todas las ciudades para poder compararlas; los cálculos de "mejor ciudad"
+  // siguen respetando las ciudades elegidas para comprar y vender.
   const { prices, history, loading, error, updatedAt } = usePrices(
     ids,
-    cities,
+    CITIES,
     settings.server,
     refreshKey,
     settings.autoRefresh,
     historyIds,
-    settings.sellCities
+    CITIES
   );
 
   const sauces = useMemo(
     () => (fishing ? analyzeSauces(fishing, prices, settings, history, rrr) : []),
+    [fishing, prices, settings, history, rrr]
+  );
+  const byCity = useMemo(
+    () => (fishing ? compareByCity(fishing, prices, settings, history, rrr) : null),
     [fishing, prices, settings, history, rrr]
   );
   const fishRows = useMemo(() => {
@@ -302,6 +319,9 @@ export default function FishingTab() {
             </p>
           </div>
 
+          {/* ---------- COMPARATIVA POR CIUDAD ---------- */}
+          {byCity && <CityComparison data={byCity} names={names} lang={lang} settings={settings} rrr={rrr} />}
+
           {/* ---------- PECES ---------- */}
           <h3 className="section-title">Peces: ¿trocear o vender?</h3>
           <div className="toolbar">
@@ -433,6 +453,183 @@ export default function FishingTab() {
         </div>
       )}
     </section>
+  );
+}
+
+const ITEM_LABEL = {
+  [CHOPS]: 'Trozos',
+  [SEAWEED]: 'Algas',
+  T1_FISHSAUCE_LEVEL1: 'Salsa .1',
+  T1_FISHSAUCE_LEVEL2: 'Salsa .2',
+  T1_FISHSAUCE_LEVEL3: 'Salsa .3',
+};
+
+function CityComparison({ data, names, lang, settings, rrr }) {
+  const { cities, items, cells, best, local, summary } = data;
+  if (!cities.length) return null;
+  const buyLabel = settings.buyMode === 'order' ? 'orden de compra' : 'compra al instante';
+
+  return (
+    <>
+      <h3 className="section-title">Salsas, trozos y algas: precios en cada ciudad</h3>
+
+      {/* Resumen de cada salsa */}
+      <div className="cards">
+        {SAUCE_IDS.map((id) => {
+          const s = summary[id];
+          return (
+            <div key={id} className="panel card">
+              <div className="card-head">
+                <Icon id={id} size={32} />
+                <div>
+                  <div className="item-name">{displayName(names, id, lang)}</div>
+                  <span className={`tier-badge ench-${SAUCE_LEVEL[id]}`}>.{SAUCE_LEVEL[id]}</span>
+                </div>
+              </div>
+              <dl>
+                <dt>Más barata ({buyLabel})</dt>
+                <dd>{s.buy ? `${CITY_SHORT[s.buy.city]} · ${fmt(s.buy.unit)}` : '—'}</dd>
+                <dt>Mejor sitio para venderla</dt>
+                <dd>
+                  {s.sell ? `${CITY_SHORT[s.sell.city]} · neto ${fmt(s.sell.net)}` : '—'}
+                  {s.sell && <span className="sub"> ({s.sell.perDay != null ? `~${fmt1(s.sell.perDay)}/día` : 'sin ventas'})</span>}
+                </dd>
+                <dt title="Precio medio de las ventas reales de los últimos 7 días">Más cara de media (7 días)</dt>
+                <dd>
+                  {s.topAvg ? `${CITY_SHORT[s.topAvg.city]} · ${fmt(s.topAvg.avg)}` : '—'}
+                  {s.topAvg && <span className="sub"> (~{fmt1(s.topAvg.perDay)}/día)</span>}
+                </dd>
+                <dt title="Comprar los trozos y algas en una ciudad, fabricar y vender allí mismo">Fabricar y vender sin viajar</dt>
+                <dd className={s.bestLocal ? (s.bestLocal.profit > 0 ? 'pos' : 'neg') : ''}>
+                  {s.bestLocal ? `${CITY_SHORT[s.bestLocal.city]} · ${s.bestLocal.profit > 0 ? '+' : ''}${fmt(s.bestLocal.profit)}/salsa` : '—'}
+                </dd>
+                <dt title="Comprar la salsa ya hecha en una ciudad y revenderla en otra">Comprar y revender</dt>
+                <dd className={s.flip ? (s.flip.gain > 0 ? 'pos' : 'neg') : ''}>
+                  {s.flip
+                    ? `${CITY_SHORT[s.flip.from]} → ${CITY_SHORT[s.flip.to]} · ${s.flip.gain > 0 ? '+' : ''}${fmt(s.flip.gain)}/salsa`
+                    : '—'}
+                </dd>
+              </dl>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Matriz de precios ciudad × objeto */}
+      <div className="panel table-wrap">
+        <table className="price-table profit-table city-matrix">
+          <thead>
+            <tr>
+              <th className="col-item">Ciudad</th>
+              {items.map((id) => (
+                <th key={id}>
+                  <div className="th-item">
+                    <Icon id={id} size={24} /> {ITEM_LABEL[id]}
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {cities.map((city) => (
+              <tr key={city}>
+                <td className="col-item city-name">{CITY_SHORT[city]}</td>
+                {items.map((id) => {
+                  const c = cells[id][city];
+                  const isBuy = best[id].buy?.city === city;
+                  const isSell = best[id].sell?.city === city;
+                  if (!c.sell && !c.buy && c.avg == null)
+                    return (
+                      <td key={id} className="num empty-cell">
+                        —
+                      </td>
+                    );
+                  return (
+                    <td key={id} className={`num ${isBuy ? 'cell-buy' : ''} ${isSell ? 'cell-sell' : ''}`}>
+                      <div title={c.sellDate ? `Precio de venta más bajo, ${timeAgo(c.sellDate)}` : 'Sin anuncios de venta'}>
+                        <i className={`dot ${ageClass(c.sell ? c.sellDate : null)}`} /> {c.sell ? fmt(c.sell) : '—'}
+                        {c.sell && c.avg && c.sell > INFLATED_FACTOR * c.avg && (
+                          <span className="warn" title="Anuncio muy por encima del precio medio vendido aquí">
+                            {' '}
+                            ⚠
+                          </span>
+                        )}
+                      </div>
+                      <div className="sub" title="Orden de compra más alta">
+                        compra {c.buy ? fmt(c.buy) : '—'}
+                      </div>
+                      <div className="sub" title="Precio medio y unidades vendidas al día (7 días)">
+                        {c.avg != null ? `media ${fmt(c.avg)} · ${fmt1(c.perDay)}/día` : 'sin ventas'}
+                      </div>
+                      {(isBuy || isSell) && (
+                        <div className="cell-tags">
+                          {isBuy && <span className="tag buy">comprar aquí</span>}
+                          {isSell && <span className="tag sell">vender aquí</span>}
+                        </div>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="table-hint">
+          Arriba: anuncio de venta más bajo (lo que pagas comprando al instante) · «compra»: orden de compra más alta (lo
+          que te pagan vendiendo al instante) · «media»: precio medio realmente vendido y unidades al día en los últimos 7
+          días. Verde = sitio más barato para comprar, dorado = sitio donde más neto te queda al vender (según tus ajustes y
+          ciudades elegidas).
+        </p>
+      </div>
+
+      {/* Fabricar en cada ciudad sin viajar */}
+      <div className="panel table-wrap">
+        <table className="price-table profit-table">
+          <thead>
+            <tr>
+              <th className="col-item">Fabricar y vender en…</th>
+              {SAUCE_IDS.map((id) => (
+                <th key={id}>Salsa .{SAUCE_LEVEL[id]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.cities.map((city) => (
+              <tr key={city}>
+                <td className="col-item city-name">{CITY_SHORT[city]}</td>
+                {SAUCE_IDS.map((id) => {
+                  const l = local[id][city];
+                  const top = summary[id].bestLocal?.city === city;
+                  return (
+                    <td key={id} className={`num ${top ? 'cell-sell' : ''}`}>
+                      {l.profit != null ? (
+                        <>
+                          <div className={`strong ${l.profit > 0 ? 'pos' : 'neg'}`}>
+                            {l.profit > 0 ? '+' : ''}
+                            {fmt(l.profit)}
+                          </div>
+                          <div className="sub">
+                            coste {fmt(l.cost)} · neto {fmt(l.net)}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="muted">
+                          {l.cost == null ? 'faltan trozos o algas' : 'no se vende aquí'}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="table-hint">
+          Profit por salsa comprando los trozos y las algas en esa ciudad, fabricando allí (retorno {pct(rrr)}) y
+          vendiéndola en la misma ciudad: útil para no transportar nada.
+        </p>
+      </div>
+    </>
   );
 }
 

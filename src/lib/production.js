@@ -102,73 +102,95 @@ export function returnRate(bonus) {
   return bonus / (100 + bonus);
 }
 
-function isFresh(date, maxAgeHours) {
+export function isFresh(date, maxAgeHours) {
   if (!date) return false;
   if (!maxAgeHours) return true;
   return Date.now() - new Date(date + 'Z').getTime() <= maxAgeHours * 3600000;
 }
 
+/** Precio de compra de un objeto en una ciudad concreta (null si no hay dato válido) */
+export function buyAt(prices, id, city, settings) {
+  if (!BUY_CITIES.includes(city)) return null; // en el Mercado Negro no se compra
+  const p = prices[id]?.[city];
+  if (!p) return null;
+  if (settings.buyMode === 'order') {
+    if (p.buy && isFresh(p.buyDate, settings.maxAge)) return { city, unit: p.buy * (1 + SETUP_FEE), listed: p.buy, date: p.buyDate };
+  } else if (p.sell && isFresh(p.sellDate, settings.maxAge)) {
+    return { city, unit: p.sell, listed: p.sell, date: p.sellDate };
+  }
+  return null;
+}
+
+/**
+ * Precio neto de venta (tras tasas) de un objeto en una ciudad concreta.
+ * sellMode: 'order' (orden de venta al precio actual), 'instant' (a la mejor orden de compra)
+ * o 'history' (orden de venta al precio medio realmente vendido en los últimos 7 días).
+ */
+export function sellAt(prices, id, city, settings, history = {}) {
+  const p = prices[id]?.[city];
+  const h = history[id]?.[city];
+  const tax = settings.premium ? 0.04 : 0.08;
+  let net = 0;
+  let listed = 0;
+  let date = null;
+  if (settings.sellMode === 'history') {
+    if (h?.avg) {
+      listed = h.avg;
+      net = h.avg * (1 - SETUP_FEE - tax);
+    }
+  } else if (settings.sellMode === 'instant') {
+    if (p?.buy && isFresh(p.buyDate, settings.maxAge)) {
+      listed = p.buy;
+      net = p.buy * (1 - tax);
+      date = p.buyDate;
+    }
+  } else if (p?.sell && isFresh(p.sellDate, settings.maxAge)) {
+    listed = p.sell;
+    date = p.sellDate;
+    // Anuncio inflado: si el anuncio más barato está muy por encima de lo que realmente se vende ahí,
+    // no es realista vender a ese precio; se usa el precio medio vendido en 7 días.
+    if (h?.avg && p.sell > INFLATED_FACTOR * h.avg) {
+      const net2 = h.avg * (1 - SETUP_FEE - tax);
+      return { city, net: net2, listed: h.avg, date, perDay: h.perDay ?? null, avg: h.avg, inflated: p.sell };
+    }
+    net = p.sell * (1 - SETUP_FEE - tax);
+  }
+  if (!net) return null;
+  return { city, net, listed, date, perDay: h?.perDay ?? null, avg: h?.avg ?? null };
+}
+
+/** Un anuncio de venta se considera inflado si supera en este factor al precio medio vendido */
+export const INFLATED_FACTOR = 1.5;
+
 /** Mejor precio de compra de un ingrediente entre las ciudades permitidas */
 export function bestBuy(prices, id, settings) {
-  const byCity = prices[id] || {};
   let best = null;
   for (const city of settings.buyCities) {
-    if (!BUY_CITIES.includes(city)) continue;
-    const p = byCity[city];
-    if (!p) continue;
-    let unit = 0;
-    let date = null;
-    if (settings.buyMode === 'order') {
-      if (p.buy && isFresh(p.buyDate, settings.maxAge)) {
-        unit = p.buy * (1 + SETUP_FEE);
-        date = p.buyDate;
-      }
-    } else if (p.sell && isFresh(p.sellDate, settings.maxAge)) {
-      unit = p.sell;
-      date = p.sellDate;
-    }
-    if (unit && (!best || unit < best.unit)) best = { city, unit, listed: settings.buyMode === 'order' ? p.buy : p.sell, date };
+    const b = buyAt(prices, id, city, settings);
+    if (b && (!best || b.unit < best.unit)) best = b;
   }
   return best;
 }
 
 /**
- * Mejor ciudad para vender (precio neto tras tasas).
- * sellMode: 'order' (orden de venta al precio actual), 'instant' (a la mejor orden de compra)
- * o 'history' (orden de venta al precio medio realmente vendido en los últimos 7 días).
+ * Mejor ciudad para vender (mayor precio neto tras tasas).
+ * Si hay historial, se prefieren las ciudades donde el objeto se ha vendido de verdad en los últimos 7 días:
+ * un anuncio caro que nadie compra no es un buen sitio para vender. Sólo si ninguna ciudad tiene ventas
+ * se usa el mejor anuncio sin ventas.
  */
 export function bestSell(prices, id, settings, history = {}) {
-  const byCity = prices[id] || {};
-  const hist = history[id] || {};
-  const tax = settings.premium ? 0.04 : 0.08;
   let best = null;
+  let bestUnsold = null;
   for (const city of settings.sellCities) {
-    const p = byCity[city];
-    const h = hist[city];
-    let net = 0;
-    let listed = 0;
-    let date = null;
-    if (settings.sellMode === 'history') {
-      if (h?.avg) {
-        listed = h.avg;
-        net = h.avg * (1 - SETUP_FEE - tax);
-      }
-    } else if (!p) {
-      continue;
-    } else if (settings.sellMode === 'instant') {
-      if (p.buy && isFresh(p.buyDate, settings.maxAge)) {
-        listed = p.buy;
-        net = p.buy * (1 - tax);
-        date = p.buyDate;
-      }
-    } else if (p.sell && isFresh(p.sellDate, settings.maxAge)) {
-      listed = p.sell;
-      net = p.sell * (1 - SETUP_FEE - tax);
-      date = p.sellDate;
+    const s = sellAt(prices, id, city, settings, history);
+    if (!s) continue;
+    if (s.perDay != null) {
+      if (!best || s.net > best.net) best = s;
+    } else if (!bestUnsold || s.net > bestUnsold.net) {
+      bestUnsold = s;
     }
-    if (net && (!best || net > best.net)) best = { city, net, listed, date, perDay: h?.perDay ?? null, avg: h?.avg ?? null };
   }
-  return best;
+  return best || bestUnsold;
 }
 
 /** Ciudad donde se produce: la elegida por el usuario o la de especialidad */

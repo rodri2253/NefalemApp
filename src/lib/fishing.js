@@ -8,7 +8,8 @@
 // - Ni trocear ni hacer salsas usan foco (la receta no tiene coste de foco).
 //   La tasa de retorno se deja configurable: por defecto 15,25 % (bonus base 18 % de ciudad real),
 //   0 % en islas y refugios.
-import { bestBuy, bestSell, STATION_FACTOR } from './production.js';
+import { bestBuy, bestSell, buyAt, sellAt, isFresh, STATION_FACTOR } from './production.js';
+import { CITIES } from './albion.js';
 
 export const CHOPS = 'T1_FISHCHOPS';
 export const SEAWEED = 'T1_SEAWEED';
@@ -84,6 +85,90 @@ export function analyzeSauces(fishing, prices, settings, history, rrr) {
       chopsSell,
     };
   });
+}
+
+/**
+ * Comparativa por ciudad de trozos, algas y las 3 salsas.
+ * Para cada ciudad: precio de venta más bajo, orden de compra más alta, media vendida en 7 días y volumen.
+ * Para cada salsa y ciudad: coste de fabricarla con materiales comprados AHÍ y profit vendiéndola AHÍ
+ * (sin viajar), además de la mejor compra-reventa entre ciudades.
+ */
+export function compareByCity(fishing, prices, settings, history, rrr) {
+  const k = returnFactor(rrr);
+  const items = [CHOPS, SEAWEED, ...SAUCE_IDS];
+  const fresh = (d) => isFresh(d, settings.maxAge);
+
+  const cities = CITIES.filter((c) => items.some((id) => prices[id]?.[c] || history[id]?.[c]));
+
+  const cells = {}; // id -> ciudad -> datos de mercado
+  for (const id of items) {
+    cells[id] = {};
+    for (const city of cities) {
+      const p = prices[id]?.[city];
+      const h = history[id]?.[city];
+      cells[id][city] = {
+        sell: p?.sell && fresh(p.sellDate) ? p.sell : null,
+        sellDate: p?.sellDate || null,
+        buy: p?.buy && fresh(p.buyDate) ? p.buy : null,
+        buyDate: p?.buyDate || null,
+        avg: h?.avg ?? null,
+        perDay: h?.perDay ?? null,
+        buyAt: buyAt(prices, id, city, settings),
+        sellAt: sellAt(prices, id, city, settings, history),
+      };
+    }
+  }
+
+  // Mejor ciudad de cada objeto para comprar (más barato) y vender (más neto)
+  const best = {};
+  for (const id of items) {
+    best[id] = { buy: bestBuy(prices, id, settings), sell: bestSell(prices, id, settings, history) };
+  }
+
+  // Fabricar y vender en la misma ciudad
+  const local = {}; // idSalsa -> ciudad -> { cost, net, profit }
+  const summary = {};
+  for (const id of SAUCE_IDS) {
+    const recipe = fishing.sauces[id] || [];
+    const nChops = recipe.find(([r]) => r === CHOPS)?.[1] || 0;
+    const nSeaweed = recipe.find(([r]) => r === SEAWEED)?.[1] || 0;
+    const fee = stationFee(nChops + nSeaweed, settings);
+    local[id] = {};
+    let bestLocal = null;
+    for (const city of cities) {
+      const ch = cells[CHOPS][city].buyAt;
+      const sw = cells[SEAWEED][city].buyAt;
+      const sale = cells[id][city].sellAt;
+      const cost = ch && sw ? nChops * k * ch.unit + nSeaweed * k * sw.unit + fee : null;
+      const profit = cost != null && sale ? sale.net - cost : null;
+      local[id][city] = { cost, net: sale?.net ?? null, profit, perDay: sale?.perDay ?? null };
+      if (profit != null && (!bestLocal || profit > bestLocal.profit)) bestLocal = { city, profit, perDay: sale.perDay };
+    }
+
+    // Comprar la salsa ya hecha en una ciudad y revenderla en otra
+    let flip = null;
+    for (const from of cities) {
+      const b = cells[id][from].buyAt;
+      if (!b || !settings.buyCities.includes(from)) continue;
+      for (const to of cities) {
+        if (to === from || !settings.sellCities.includes(to)) continue;
+        const s = cells[id][to].sellAt;
+        if (!s) continue;
+        const gain = s.net - b.unit;
+        if (!flip || gain > flip.gain) flip = { from, to, buy: b.unit, net: s.net, gain, perDay: s.perDay };
+      }
+    }
+    // Ciudad con el precio medio realmente vendido más alto (7 días), entre las ciudades de venta elegidas
+    let topAvg = null;
+    for (const city of cities) {
+      const c = cells[id][city];
+      if (!settings.sellCities.includes(city) || c.avg == null) continue;
+      if (!topAvg || c.avg > topAvg.avg) topAvg = { city, avg: c.avg, perDay: c.perDay };
+    }
+    summary[id] = { bestLocal, flip, topAvg, buy: best[id].buy, sell: best[id].sell };
+  }
+
+  return { cities, items, cells, best, local, summary };
 }
 
 /**

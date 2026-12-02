@@ -1,6 +1,7 @@
 // Pruebas del motor de cálculo: node scripts/test-production.mjs
 import assert from 'node:assert/strict';
 import { productionBonus, returnRate, evaluate, DEFAULT_SETTINGS, specialtyCity } from '../src/lib/production.js';
+import * as prodLib from '../src/lib/production.js';
 
 const pct = (x) => Math.round(x * 10000) / 100;
 let n = 0;
@@ -160,5 +161,59 @@ check('Coste del trozo comprando el lucio = 1000 / 4', () => assert.equal(pike.c
 const fishRows15 = analyzeFish(fishing, fp, fs0, {}, 0.1525, sauces15);
 check('Con retorno 15,25 % cada pez rinde 4 / 0,8475 trozos', () =>
   assert.ok(Math.abs(fishRows15.find((r) => r.type === 'common').chopsPerFish - 4 / 0.8475) < 1e-9));
+
+check('Mejor venta: prefiere la ciudad con ventas reales a un anuncio caro que nadie compra', () => {
+  const { bestSell } = prodLib;
+  const pr = { X: { 'Fort Sterling': p(955, 0), Martlock: p(400, 390) } };
+  const hi = { X: { Martlock: { avg: 330, perDay: 5000 } } };
+  assert.equal(bestSell(pr, 'X', settings, hi).city, 'Martlock');
+  assert.equal(bestSell(pr, 'X', settings, {}).city, 'Fort Sterling'); // sin historial: el anuncio más alto
+});
+
+check('Anuncio inflado (955 con media vendida 351): se usa la media y se marca', () => {
+  const pr = { X: { 'Fort Sterling': p(955, 398) } };
+  const hi = { X: { 'Fort Sterling': { avg: 351, perDay: 33000 } } };
+  const s = prodLib.sellAt(pr, 'X', 'Fort Sterling', settings, hi);
+  assert.equal(s.inflated, 955);
+  assert.equal(s.listed, 351);
+  assert.ok(Math.abs(s.net - 351 * 0.935) < 1e-9);
+});
+check('Anuncio normal (400 con media 330): se usa el anuncio', () => {
+  const s = prodLib.sellAt({ X: { M: p(400, 0) } }, 'X', 'M', settings, { X: { M: { avg: 330, perDay: 10 } } });
+  assert.equal(s.inflated, undefined);
+  assert.equal(s.listed, 400);
+});
+
+console.log('Comparativa de salsas por ciudad:');
+const { compareByCity } = await import('../src/lib/fishing.js');
+const cp = {
+  T1_FISHCHOPS: { Caerleon: p(200, 180), Brecilien: p(260, 240) },
+  T1_SEAWEED: { Caerleon: p(400, 350), Brecilien: p(300, 280) },
+  T1_FISHSAUCE_LEVEL1: { Caerleon: p(3000, 2500), Brecilien: p(4000, 3000) },
+  T1_FISHSAUCE_LEVEL2: { Brecilien: p(11000, 9000) },
+  T1_FISHSAUCE_LEVEL3: {},
+};
+const cmp = compareByCity(fishing, cp, fs0, {}, 0);
+check('Muestra sólo ciudades con datos, en orden', () => assert.deepEqual(cmp.cities, ['Caerleon', 'Brecilien']));
+check('Fabricar .1 en Caerleon sin viajar: 3000×0,935 − (15×200 + 400)', () =>
+  assert.ok(Math.abs(cmp.local.T1_FISHSAUCE_LEVEL1.Caerleon.profit - (3000 * 0.935 - 3400)) < 1e-9));
+check('Fabricar .1 en Brecilien sin viajar: 4000×0,935 − (15×260 + 300)', () =>
+  assert.ok(Math.abs(cmp.local.T1_FISHSAUCE_LEVEL1.Brecilien.profit - (4000 * 0.935 - 4200)) < 1e-9));
+check('Mejor sitio para fabricar .1 sin viajar = Brecilien (−460 es mejor que −595 en Caerleon)', () =>
+  assert.equal(cmp.summary.T1_FISHSAUCE_LEVEL1.bestLocal.city, 'Brecilien'));
+check('Comprar .1 en Caerleon (3000) y revender en Brecilien: 4000×0,935 − 3000 = 740', () => {
+  const f = cmp.summary.T1_FISHSAUCE_LEVEL1.flip;
+  assert.equal(f.from, 'Caerleon');
+  assert.equal(f.to, 'Brecilien');
+  assert.ok(Math.abs(f.gain - 740) < 1e-9);
+});
+check('Salsa .3 sin datos en ninguna ciudad: sin profit ni reventa', () => {
+  assert.equal(cmp.summary.T1_FISHSAUCE_LEVEL3.bestLocal, null);
+  assert.equal(cmp.summary.T1_FISHSAUCE_LEVEL3.flip, null);
+});
+check('Casillas «comprar aquí»: trozos más baratos en Caerleon, algas en Brecilien', () => {
+  assert.equal(cmp.best.T1_FISHCHOPS.buy.city, 'Caerleon');
+  assert.equal(cmp.best.T1_SEAWEED.buy.city, 'Brecilien');
+});
 
 console.log(`\n${n} pruebas superadas`);

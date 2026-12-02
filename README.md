@@ -22,6 +22,8 @@ En Refinado, Crafteo y Pesca, al pulsar una fila se ve el desglose: ingredientes
 - **Mercado**: orden de venta = 2,5 % + impuesto (4 % premium, 8 % sin premium); venta instantánea = sólo impuesto; orden de compra = +2,5 %.
 - **Venta**: al precio actual, a la mejor orden de compra o al precio medio realmente vendido en los últimos 7 días. Se muestra cuántas unidades se venden al día en esa ciudad y se avisa si produces más de lo que se vende en una semana.
 - Precios de calidad normal. Los precios más antiguos que el límite elegido se ignoran.
+- **Mejor sitio para vender**: se elige entre las ciudades donde el producto se ha vendido de verdad en los últimos 7 días. Si el anuncio más barato de una ciudad supera 1,5× el precio medio vendido allí, se considera **inflado** y se usa la media.
+- **Pesca · comparativa por ciudad**: precios de trozos, algas y las 3 salsas en cada ciudad (anuncio, orden de compra, media vendida y volumen), coste y profit de fabricar cada salsa y venderla en la misma ciudad sin viajar, y la mejor compra-reventa entre ciudades.
 - En los rankings, los productos sin ventas en los últimos 7 días van detrás de los que sí se venden y se marcan como «precio dudoso» (evita anuncios absurdos que nadie compra).
 - **Pesca**: trozos por pez según el juego (comunes T1–T8: 1, 2, 3, 4, 6, 8, 10, 14; raros T3/T5/T7: 10, 20, 30; tiburón: 200). Trocear y hacer salsas no usan foco; su tasa de retorno es configurable (por defecto 15,25 % de ciudad real, 0 % en isla o refugio) porque las fuentes no coinciden. «Troceándolo» = trozos por pez × lo que más rinde un trozo (venderlo o hacer la mejor salsa) − tasa de estación, comparado con el neto de vender el pez entero.
 
