@@ -13,6 +13,20 @@ const TABS = [
   { id: 'fishing', label: 'Pesca', component: FishingTab },
 ];
 const TAB_KEY = 'nefalem.tab';
+const KOFI_URL = 'https://ko-fi.com/rodri2253';
+
+function KofiButton({ className = '' }) {
+  return (
+    <a
+      className={`kofi-btn ${className}`}
+      href={KOFI_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <span aria-hidden="true">☕</span> Apóyame en Ko-fi
+    </a>
+  );
+}
 
 export default function App() {
   const [active, setActiveState] = useState(() => {
@@ -48,6 +62,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <KofiButton className="topbar-kofi" />
       </header>
       <main className="content">
         <ErrorBoundary key={active}>
@@ -55,11 +70,17 @@ export default function App() {
         </ErrorBoundary>
       </main>
       <footer className="footer">
-        Precios aportados por la comunidad a través de{' '}
-        <a href="https://www.albion-online-data.com" target="_blank" rel="noreferrer">
-          Albion Online Data Project
-        </a>
-        . Pueden no estar actualizados.
+        <div className="footer-support">
+          <span>¿Te ayuda Nefalem App? Es gratis y sin anuncios; si quieres apoyar su desarrollo, puedes invitarme a un café.</span>
+          <KofiButton />
+        </div>
+        <div>
+          Precios aportados por la comunidad a través de{' '}
+          <a href="https://www.albion-online-data.com" target="_blank" rel="noreferrer">
+            Albion Online Data Project
+          </a>
+          . Pueden no estar actualizados.
+        </div>
       </footer>
     </div>
   );
