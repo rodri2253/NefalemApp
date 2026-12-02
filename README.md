@@ -14,6 +14,8 @@ Aplicación del gremio **Proyecto Nefalem** (Albion Online).
 
 - **Clips**: muro de clips del gremio (YouTube, Twitch, Streamable y Medal). Cualquiera los ve; para subir hay que iniciar sesión con Discord. Cada uno borra los suyos; los administradores borran cualquiera y pueden vetar. Límite de 10 clips al día por persona. Necesita Supabase (ver «Configurar los clips»).
 
+- **Reglas**: las normas del gremio, con un aviso destacado de que el uso de Discord es obligatorio.
+
 En Refinado, Crafteo y Pesca, al pulsar una fila se ve el desglose: ingredientes, ciudad de compra de cada uno, cantidad tras el retorno, tasa de estación, ingreso neto y la lista de la compra para la cantidad que quieras producir.
 
 ### Cómo se calcula el profit

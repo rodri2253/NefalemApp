@@ -3,6 +3,7 @@ import MarketTab from './tabs/MarketTab.jsx';
 import RefiningTab from './tabs/RefiningTab.jsx';
 import CraftingTab from './tabs/CraftingTab.jsx';
 import FishingTab from './tabs/FishingTab.jsx';
+import RulesTab from './tabs/RulesTab.jsx';
 // Clips se carga sólo al abrir la pestaña (incluye la librería de Supabase)
 const ClipsTab = lazy(() => import('./tabs/ClipsTab.jsx'));
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'crafting', label: 'Crafteo', component: CraftingTab },
   { id: 'fishing', label: 'Pesca', component: FishingTab },
   { id: 'clips', label: 'Clips', component: ClipsTab },
+  { id: 'rules', label: 'Reglas', component: RulesTab },
 ];
 const TAB_KEY = 'nefalem.tab';
 const KOFI_URL = 'https://ko-fi.com/rodri2253';
