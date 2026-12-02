@@ -105,4 +105,60 @@ check('Precio actual también informa del volumen de esa ciudad', () => {
   assert.equal(r8.sell.perDay, 4);
 });
 
+const { sortRows } = await import('../src/lib/sort.js');
+{
+  check('Ranking: lo que se vende de verdad va antes que un anuncio absurdo sin ventas', () => {
+    const rows = [
+      { id: 'troll', profitPerUnit: 9e6, sell: { perDay: null } },
+      { id: 'real', profitPerUnit: 500, sell: { perDay: 20 } },
+      { id: 'nodata', profitPerUnit: null, sell: null },
+    ];
+    assert.deepEqual(sortRows(rows, 'profit').map((r) => r.id), ['real', 'troll', 'nodata']);
+  });
+}
+
+console.log('Pesca:');
+const { analyzeSauces, analyzeFish } = await import('../src/lib/fishing.js');
+const fishing = {
+  chop: { T4_FISH_FRESHWATER_ALL_COMMON: 4, T5_FISH_FRESHWATER_SWAMP_RARE: 20 },
+  fish: { T4_FISH_FRESHWATER_ALL_COMMON: ['common', 4], T5_FISH_FRESHWATER_SWAMP_RARE: ['rare', 20] },
+  sauces: {
+    T1_FISHSAUCE_LEVEL1: [['T1_FISHCHOPS', 15], ['T1_SEAWEED', 1]],
+    T1_FISHSAUCE_LEVEL2: [['T1_FISHCHOPS', 45], ['T1_SEAWEED', 3]],
+    T1_FISHSAUCE_LEVEL3: [['T1_FISHCHOPS', 135], ['T1_SEAWEED', 9]],
+  },
+};
+const fp = {
+  T1_FISHCHOPS: { Caerleon: p(200, 180) },
+  T1_SEAWEED: { Caerleon: p(400, 350) },
+  T1_FISHSAUCE_LEVEL1: { Brecilien: p(4000, 3000) },
+  T1_FISHSAUCE_LEVEL2: { Brecilien: p(11000, 9000) },
+  T1_FISHSAUCE_LEVEL3: { Brecilien: p(30000, 25000) },
+  T4_FISH_FRESHWATER_ALL_COMMON: { Martlock: p(1000, 900) },
+  T5_FISH_FRESHWATER_SWAMP_RARE: { Thetford: p(2000, 1500) },
+};
+const fs0 = { ...settings, stationFee: 0 };
+const sauces0 = analyzeSauces(fishing, fp, fs0, {}, 0);
+check('Salsa .1 sin retorno: coste = 15×200 + 1×400 = 3400', () => assert.equal(sauces0[0].buyCost, 3400));
+check('Salsa .1: profit = 4000×0,935 − 3400 = 340', () => assert.ok(Math.abs(sauces0[0].profit - (4000 * 0.935 - 3400)) < 1e-9));
+check('Salsa .1: valor por trozo = (3740 − 400) / 15', () => assert.ok(Math.abs(sauces0[0].perChop - (3740 - 400) / 15) < 1e-9));
+const sauces15 = analyzeSauces(fishing, fp, fs0, {}, 0.1525);
+check('Salsa .3 con retorno 15,25 %: usa 135 × 0,8475 trozos', () => assert.ok(Math.abs(sauces15[2].chopsUsed - 135 * 0.8475) < 1e-9));
+const fishRows0 = analyzeFish(fishing, fp, fs0, {}, 0, sauces0);
+const pike = fishRows0.find((r) => r.id === 'T4_FISH_FRESHWATER_ALL_COMMON');
+const clam = fishRows0.find((r) => r.id === 'T5_FISH_FRESHWATER_SWAMP_RARE');
+const bestPerChop = Math.max(200 * 0.935, ...sauces0.map((s) => s.perChop));
+check('Lucio (4 trozos): vale más venderlo entero (935 > 4 × mejor trozo)', () => {
+  assert.ok(Math.abs(pike.chopValue - 4 * bestPerChop) < 1e-9);
+  assert.equal(pike.decision, 'sell');
+});
+check('Almeja rara (20 trozos): conviene trocearla', () => {
+  assert.ok(Math.abs(clam.chopValue - 20 * bestPerChop) < 1e-9);
+  assert.equal(clam.decision, 'chop');
+});
+check('Coste del trozo comprando el lucio = 1000 / 4', () => assert.equal(pike.costPerChop, 250));
+const fishRows15 = analyzeFish(fishing, fp, fs0, {}, 0.1525, sauces15);
+check('Con retorno 15,25 % cada pez rinde 4 / 0,8475 trozos', () =>
+  assert.ok(Math.abs(fishRows15.find((r) => r.type === 'common').chopsPerFish - 4 / 0.8475) < 1e-9));
+
 console.log(`\n${n} pruebas superadas`);

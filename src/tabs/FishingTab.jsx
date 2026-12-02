@@ -1,0 +1,477 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CITY_SHORT, ENCHANTS, iconUrl, formatSilver, timeAgo, ageClass } from '../lib/albion.js';
+import { loadNames, loadRecipes, displayName, altName, tierOf, enchantOf } from '../lib/data.js';
+import { evaluate, loadSettings, saveSettings } from '../lib/production.js';
+import { analyzeFish, analyzeSauces, fishZone, FISH_FILTERS, CHOPS, SEAWEED, SAUCE_IDS } from '../lib/fishing.js';
+import { usePrices } from '../lib/usePrices.js';
+import ProductionSettings from '../components/ProductionSettings.jsx';
+import ProfitTable from '../components/ProfitTable.jsx';
+import ProductionToolbar, { sortRows } from '../components/ProductionToolbar.jsx';
+import { Chip } from '../components/Chip.jsx';
+
+const VIEW_KEY = 'nefalem.fishing.view';
+const DEFAULT_VIEW = {
+  rrr: 15.25,
+  fishFilter: 'all',
+  fishSort: 'tier',
+  dishes: 'fish',
+  enchant: 'all',
+  quantity: 10,
+  sort: 'profit',
+  craftCity: 'auto',
+};
+const RRR_PRESETS = [
+  { value: 15.25, label: 'Ciudad real (15,25 %)' },
+  { value: 0, label: 'Isla o refugio (0 %)' },
+];
+
+function loadView() {
+  try {
+    return { ...DEFAULT_VIEW, ...JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') };
+  } catch {
+    return { ...DEFAULT_VIEW };
+  }
+}
+
+const fmt = (n) => (n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('es-ES'));
+const fmt1 = (n) => (n == null || !isFinite(n) ? '—' : n.toLocaleString('es-ES', { maximumFractionDigits: 1 }));
+const pct = (n) => (n == null || !isFinite(n) ? '—' : `${(n * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`);
+
+function Icon({ id, size = 40 }) {
+  return <img src={iconUrl(id, 1, 64)} alt="" loading="lazy" width={size} height={size} />;
+}
+
+function PriceLine({ p, history }) {
+  if (!p) return <span className="muted">sin datos</span>;
+  return (
+    <>
+      <div>
+        {history ? (
+          <span title="Precio medio vendido en 7 días">{formatSilver(Math.round(p.listed))} <span className="sub">media</span></span>
+        ) : (
+          <span title={p.date ? `Actualizado ${timeAgo(p.date)}` : ''}>
+            <i className={`dot ${ageClass(p.date)}`} /> {formatSilver(p.listed)}
+          </span>
+        )}
+      </div>
+      <div className="sub">
+        {CITY_SHORT[p.city]} · neto {fmt(p.net)}
+      </div>
+      {p.perDay != null ? (
+        <div className="sub vol">~{fmt1(p.perDay)} vendidas/día</div>
+      ) : (
+        <div className="sub vol warn">sin ventas registradas</div>
+      )}
+    </>
+  );
+}
+
+export default function FishingTab() {
+  const [names, setNames] = useState(null);
+  const [recipes, setRecipes] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [settings, setSettings] = useState(loadSettings);
+  const [view, setView] = useState(loadView);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    Promise.all([loadNames(), loadRecipes()])
+      .then(([n, r]) => {
+        setNames(n);
+        setRecipes(r);
+      })
+      .catch((e) => setLoadError(e.message));
+  }, []);
+  useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => localStorage.setItem(VIEW_KEY, JSON.stringify(view)), [view]);
+  const setV = (k) => (v) => setView((s) => ({ ...s, [k]: v }));
+
+  const fishing = recipes?.fishing;
+  const rrr = Math.min(Math.max(Number(view.rrr) || 0, 0), 95) / 100;
+
+  // Platos que usan pescado o salsas
+  const dishes = useMemo(() => {
+    if (!recipes) return [];
+    const usesFish = (r) => r[5].some(([i]) => /_FISH_|FISHCHOPS|SEAWEED/.test(i));
+    const usesSauce = (r) => r[5].some(([i]) => /FISHSAUCE/.test(i));
+    return Object.entries(recipes.craft)
+      .filter(([, r]) => (view.dishes === 'fish' ? usesFish(r) : usesSauce(r)))
+      .filter(([id]) => view.enchant === 'all' || enchantOf(id) === view.enchant)
+      .sort(([a], [b]) => a.replace(/@\d$/, '').localeCompare(b.replace(/@\d$/, '')) || enchantOf(a) - enchantOf(b));
+  }, [recipes, view.dishes, view.enchant]);
+
+  const fishIds = useMemo(() => (fishing ? Object.keys(fishing.fish) : []), [fishing]);
+  const historyIds = useMemo(
+    () => [...fishIds, CHOPS, ...SAUCE_IDS, ...dishes.map(([id]) => id)],
+    [fishIds, dishes]
+  );
+  const ids = useMemo(() => {
+    const set = new Set([...historyIds, SEAWEED]);
+    for (const [, r] of dishes) for (const [rid] of r[5]) set.add(rid);
+    return [...set];
+  }, [historyIds, dishes]);
+  const cities = useMemo(
+    () => [...new Set([...settings.buyCities, ...settings.sellCities])],
+    [settings.buyCities, settings.sellCities]
+  );
+
+  const { prices, history, loading, error, updatedAt } = usePrices(
+    ids,
+    cities,
+    settings.server,
+    refreshKey,
+    settings.autoRefresh,
+    historyIds,
+    settings.sellCities
+  );
+
+  const sauces = useMemo(
+    () => (fishing ? analyzeSauces(fishing, prices, settings, history, rrr) : []),
+    [fishing, prices, settings, history, rrr]
+  );
+  const fishRows = useMemo(() => {
+    if (!fishing) return [];
+    const f = FISH_FILTERS.find((x) => x.id === view.fishFilter);
+    let rows = analyzeFish(fishing, prices, settings, history, rrr, sauces).filter(
+      (r) => !f?.test || f.test(r.id, r.type)
+    );
+    if (view.fishSort === 'gain') {
+      rows = [...rows].sort((a, b) => (b.difference ?? -Infinity) - (a.difference ?? -Infinity));
+    } else if (view.fishSort === 'chopcost') {
+      rows = [...rows].sort((a, b) => (a.costPerChop ?? Infinity) - (b.costPerChop ?? Infinity));
+    } else {
+      const order = { common: 0, rare: 1, boss: 2 };
+      rows = [...rows].sort((a, b) => order[a.type] - order[b.type] || a.id.localeCompare(b.id));
+    }
+    return rows;
+  }, [fishing, prices, settings, history, rrr, sauces, view.fishFilter, view.fishSort]);
+
+  const dishRows = useMemo(
+    () =>
+      sortRows(
+        dishes.map(([id, r]) => evaluate('craft', id, r, prices, { ...settings, craftCity: view.craftCity }, history)),
+        view.sort
+      ),
+    [dishes, prices, history, settings, view.sort, view.craftCity]
+  );
+
+  const chopsSell = sauces[0]?.chopsSell;
+  const chopsBuy = sauces[0]?.chopsBuy;
+  const cheapestFishChop = fishRows.reduce((b, r) => (r.costPerChop != null && (!b || r.costPerChop < b.costPerChop) ? r : b), null);
+  const isHistory = settings.sellMode === 'history';
+  const lang = settings.lang;
+
+  return (
+    <section className="production fishing">
+      <div className="intro">
+        <h2>Pesca</h2>
+        <p>
+          Decide qué peces conviene <strong>trocear</strong> y cuáles <strong>vender</strong> directamente, calcula las
+          salsas de pescado (.1, .2 y .3) y el beneficio de los platos de pescado. Todos los precios son en directo y se
+          eligen las mejores ciudades para comprar y vender.
+        </p>
+      </div>
+
+      <ProductionSettings
+        settings={settings}
+        setSettings={setSettings}
+        craftCity={view.craftCity}
+        onCraftCity={setV('craftCity')}
+        cityHint="Automático: Caerleon (bonus de comida) para los platos"
+      />
+
+      <div className="panel filters">
+        <div className="filter-row">
+          <div className="field">
+            <span title="Ni trocear ni hacer salsas usan foco">Retorno al trocear y hacer salsas</span>
+            <div className="chips">
+              {RRR_PRESETS.map((p) => (
+                <Chip key={p.value} active={Number(view.rrr) === p.value} onClick={() => setV('rrr')(p.value)}>
+                  {p.label}
+                </Chip>
+              ))}
+              <label className="inline-input">
+                Otro:
+                <input
+                  type="number"
+                  min="0"
+                  max="95"
+                  step="0.01"
+                  value={view.rrr}
+                  onChange={(e) => setV('rrr')(e.target.value === '' ? 0 : Number(e.target.value))}
+                  style={{ width: 80 }}
+                />
+                %
+              </label>
+            </div>
+          </div>
+        </div>
+        <p className="note">
+          Ni trocear ni hacer salsas gastan foco (sus recetas no tienen coste de foco). Por defecto se usa el retorno
+          base de una ciudad real (bonus 18 % → 15,25 %); en islas y refugios no hay retorno. Si en el juego ves otro
+          valor, ponlo en «Otro».
+        </p>
+      </div>
+
+      <ProductionToolbar
+        view={view}
+        setView={setView}
+        settings={settings}
+        setSettings={setSettings}
+        loading={loading}
+        updatedAt={updatedAt}
+        count={fishRows.length + sauces.length + dishRows.length}
+        onRefresh={() => setRefreshKey((k) => k + 1)}
+      />
+
+      {loadError && <div className="panel error-box">{loadError}</div>}
+      {error && <div className="panel error-box">{error}</div>}
+      {!fishing && !loadError && <div className="panel empty">Cargando datos de pesca…</div>}
+
+      {fishing && (
+        <div className={loading ? 'is-loading' : ''}>
+          {/* ---------- SALSAS ---------- */}
+          <h3 className="section-title">Salsas de pescado</h3>
+          <div className="panel table-wrap">
+            <table className="price-table profit-table">
+              <thead>
+                <tr>
+                  <th className="col-item">Salsa</th>
+                  <th>Receta</th>
+                  <th>Tras retorno</th>
+                  <th>Coste comprando todo</th>
+                  <th>Venta</th>
+                  <th>Profit / salsa</th>
+                  <th>Margen</th>
+                  <th title="Lo que vale cada trozo de pescado si lo conviertes en esta salsa">Valor por trozo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sauces.map((s) => (
+                  <tr key={s.id}>
+                    <td className="col-item">
+                      <div className="item-cell">
+                        <Icon id={s.id} />
+                        <div>
+                          <div className="item-name">{displayName(names, s.id, lang)}</div>
+                          {altName(names, s.id, lang) && <div className="item-alt">{altName(names, s.id, lang)}</div>}
+                          <div className="item-meta">
+                            <span className={`tier-badge ench-${s.level}`}>Encanta comida a .{s.level}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="num">
+                      <div>{s.nChops} trozos</div>
+                      <div className="sub">+ {s.nSeaweed} alga{s.nSeaweed > 1 ? 's' : ''}</div>
+                    </td>
+                    <td className="num">
+                      <div>{fmt1(s.chopsUsed)} trozos</div>
+                      <div className="sub">+ {fmt1(s.seaweedUsed)} algas</div>
+                    </td>
+                    <td className="num">
+                      {s.buyCost != null ? fmt(s.buyCost) : <span className="muted">faltan precios</span>}
+                      <div className="sub">
+                        {s.chopsBuy ? `trozos en ${CITY_SHORT[s.chopsBuy.city]}` : 'trozos: sin datos'}
+                        {' · '}
+                        {s.seaweedBuy ? `algas en ${CITY_SHORT[s.seaweedBuy.city]}` : 'algas: sin datos'}
+                      </div>
+                    </td>
+                    <td className="num">
+                      <PriceLine p={s.sell} history={isHistory} />
+                    </td>
+                    <td className={`num strong ${s.profit == null ? '' : s.profit > 0 ? 'pos' : 'neg'}`}>{fmt(s.profit)}</td>
+                    <td className={`num ${s.profit == null ? '' : s.profit > 0 ? 'pos' : 'neg'}`}>{pct(s.margin)}</td>
+                    <td className="num">{s.perChop != null ? fmt1(s.perChop) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="table-hint">
+              Trozo de pescado: se compra a {chopsBuy ? `${fmt(chopsBuy.unit)} en ${CITY_SHORT[chopsBuy.city]}` : '—'} y
+              se vende a {chopsSell ? `${fmt(chopsSell.net)} neto en ${CITY_SHORT[chopsSell.city]}` : '—'}.
+              {cheapestFishChop && (
+                <>
+                  {' '}
+                  Trozo más barato troceando peces comprados: <strong>{displayName(names, cheapestFishChop.id, lang)}</strong>{' '}
+                  en {CITY_SHORT[cheapestFishChop.buy.city]} ({fmt1(cheapestFishChop.costPerChop)} por trozo).
+                </>
+              )}{' '}
+              Las salsas se usan para encantar comida: 3 / 9 / 27 salsas en los platos de pescado y 10 / 30 / 90 en el resto
+              de comidas (.1 / .2 / .3).
+            </p>
+          </div>
+
+          {/* ---------- PECES ---------- */}
+          <h3 className="section-title">Peces: ¿trocear o vender?</h3>
+          <div className="toolbar">
+            <div className="chips">
+              {FISH_FILTERS.map((f) => (
+                <Chip key={f.id} active={view.fishFilter === f.id} onClick={() => setV('fishFilter')(f.id)}>
+                  {f.label}
+                </Chip>
+              ))}
+            </div>
+            <label className="field inline">
+              <span>Ordenar peces por</span>
+              <select value={view.fishSort} onChange={(e) => setV('fishSort')(e.target.value)}>
+                <option value="tier">Tipo y tier</option>
+                <option value="gain">Lo que ganas troceando</option>
+                <option value="chopcost">Trozo más barato al comprar el pez</option>
+              </select>
+            </label>
+          </div>
+          <div className="panel table-wrap">
+            <table className="price-table profit-table">
+              <thead>
+                <tr>
+                  <th className="col-item">Pez</th>
+                  <th title="Trozos que da al trocearlo (y media contando el retorno)">Trozos</th>
+                  <th>Venderlo entero</th>
+                  <th>Troceándolo</th>
+                  <th>Qué hacer</th>
+                  <th title="Coste de cada trozo si compras este pez para trocearlo">Coste del trozo comprando el pez</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fishRows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="col-item">
+                      <div className="item-cell">
+                        <Icon id={r.id} />
+                        <div>
+                          <div className="item-name">{displayName(names, r.id, lang)}</div>
+                          {altName(names, r.id, lang) && <div className="item-alt">{altName(names, r.id, lang)}</div>}
+                          <div className="item-meta">
+                            <span className="tier-badge ench-0">T{tierOf(r.id)}</span>
+                            <span className="zone">
+                              {r.type === 'rare' ? 'Raro · ' : r.type === 'boss' ? '' : 'Común · '}
+                              {fishZone(r.id)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="num">
+                      <div>{r.chops}</div>
+                      {rrr > 0 && <div className="sub">≈ {fmt1(r.chopsPerFish)} con retorno</div>}
+                    </td>
+                    <td className="num">
+                      <PriceLine p={r.sell} history={isHistory} />
+                    </td>
+                    <td className="num">
+                      {r.chopValue != null ? (
+                        <>
+                          <div>{fmt(r.chopValue)}</div>
+                          <div className="sub">
+                            {r.route.label} ({CITY_SHORT[r.route.city]})
+                          </div>
+                        </>
+                      ) : (
+                        <span className="muted">sin datos</span>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Decision r={r} />
+                    </td>
+                    <td className="num">
+                      {r.costPerChop != null ? (
+                        <>
+                          <div>{fmt1(r.costPerChop)}</div>
+                          <div className="sub">pez en {CITY_SHORT[r.buy.city]} a {fmt(r.buy.unit)}</div>
+                        </>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="table-hint">
+              «Troceándolo» = trozos por pez (con retorno) × lo que más rinde cada trozo (venderlo o convertirlo en la
+              mejor salsa), menos la tasa de estación. Se compara con el precio neto de vender el pez entero, ya
+              descontados los impuestos.
+            </p>
+          </div>
+
+          {/* ---------- PLATOS ---------- */}
+          <h3 className="section-title">Platos de pescado y comida con salsa</h3>
+          <div className="toolbar">
+            <div className="chips">
+              <Chip active={view.dishes === 'fish'} onClick={() => setV('dishes')('fish')}>
+                Platos de pescado
+              </Chip>
+              <Chip active={view.dishes === 'sauce'} onClick={() => setV('dishes')('sauce')}>
+                Toda la comida que usa salsa
+              </Chip>
+            </div>
+            <div className="chips">
+              <Chip active={view.enchant === 'all'} onClick={() => setV('enchant')('all')}>
+                Todos
+              </Chip>
+              {ENCHANTS.slice(0, 4).map((e) => (
+                <Chip key={e} className={`ench-${e}`} active={view.enchant === e} onClick={() => setV('enchant')(e)}>
+                  .{e}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          {dishRows.length > 0 ? (
+            <ProfitTable
+              rows={dishRows}
+              names={names}
+              lang={lang}
+              quantity={view.quantity}
+              focus={settings.focus}
+              sellMode={settings.sellMode}
+              buyMode={settings.buyMode}
+            />
+          ) : (
+            <div className="panel empty">No hay platos con esos filtros.</div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Decision({ r }) {
+  // Si el pez no se ha vendido en 7 días, su precio de venta es sólo un anuncio y puede no ser realista
+  const unsold = r.sell && r.sell.perDay == null;
+  const warn = unsold ? (
+    <div className="sub warn" title="Nadie ha comprado este pez a ese precio en los últimos 7 días">
+      ⚠ sin ventas: precio dudoso
+    </div>
+  ) : null;
+  if (r.decision === 'chop')
+    return (
+      <div>
+        <span className="badge chop">Trocear</span>
+        <div className="sub pos">+{fmt(r.difference)} por pez</div>
+      </div>
+    );
+  if (r.decision === 'sell')
+    return (
+      <div>
+        <span className="badge sell">Vender</span>
+        <div className="sub">+{fmt(-r.difference)} por pez</div>
+        {warn}
+      </div>
+    );
+  if (r.decision === 'chop-nodata')
+    return (
+      <div>
+        <span className="badge chop">Trocear</span>
+        <div className="sub muted">no hay precio del pez</div>
+      </div>
+    );
+  if (r.decision === 'sell-nodata')
+    return (
+      <div>
+        <span className="badge sell">Vender</span>
+        <div className="sub muted">no hay precio de trozos</div>
+      </div>
+    );
+  return <span className="muted">sin datos</span>;
+}

@@ -16,7 +16,12 @@ function Price({ p, children }) {
 
 // Unidades vendidas al día en esa ciudad (media de 7 días) y aviso si produces más de lo que se vende en una semana
 function Volume({ perDay, avg, quantity }) {
-  if (perDay == null) return <div className="sub vol warn" title="No hay ventas registradas en los últimos 7 días">sin ventas registradas</div>;
+  if (perDay == null)
+    return (
+      <div className="sub vol warn" title="Nadie lo ha comprado en esa ciudad en los últimos 7 días: el precio puede no ser real. Se ordena después de los que sí se venden.">
+        ⚠ sin ventas: precio dudoso
+      </div>
+    );
   const n = perDay >= 10 ? Math.round(perDay).toLocaleString('es-ES') : perDay.toLocaleString('es-ES', { maximumFractionDigits: 1 });
   const slow = quantity > perDay * 7;
   return (

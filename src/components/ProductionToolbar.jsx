@@ -1,21 +1,5 @@
 // Barra común: cantidad a producir, orden, auto-actualización y botón de actualizar
-export function sortRows(rows, sort) {
-  const val = (r) => {
-    if (sort === 'margin') return r.margin;
-    if (sort === 'focus') return r.silverPerFocus;
-    if (sort === 'profit') return r.profitPerUnit;
-    return null;
-  };
-  if (sort === 'none') return rows;
-  return [...rows].sort((a, b) => {
-    const va = val(a);
-    const vb = val(b);
-    if (va == null && vb == null) return 0;
-    if (va == null) return 1; // sin datos al final
-    if (vb == null) return -1;
-    return vb - va;
-  });
-}
+export { sortRows } from '../lib/sort.js';
 
 export default function ProductionToolbar({ view, setView, settings, setSettings, loading, updatedAt, count, onRefresh, extra }) {
   return (

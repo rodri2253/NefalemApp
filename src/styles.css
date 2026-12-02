@@ -155,4 +155,14 @@ tr.open { background: var(--panel-2); }
 .shopping { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.6; }
 .note { color: var(--muted); font-size: 12px; margin: 0 0 12px; line-height: 1.5; }
 
+/* Pesca */
+.zone { color: var(--muted); font-size: 11px; }
+.section-title { margin: 22px 0 10px; font-size: 16px; color: var(--gold); }
+.section-title:first-child { margin-top: 4px; }
+.inline-input { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: 6px; }
+.inline-input input { padding: 6px 8px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.badge.chop { background: rgba(79, 194, 122, 0.15); color: var(--green); border: 1px solid var(--green); }
+.badge.sell { background: rgba(212, 166, 74, 0.15); color: var(--gold); border: 1px solid var(--gold); }
+
 .pager { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px 0; color: var(--muted); font-size: 13px; }

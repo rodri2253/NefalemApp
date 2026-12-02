@@ -10,7 +10,9 @@ Aplicación del gremio **Proyecto Nefalem** (Albion Online).
 - **Refinado**: beneficio de refinar tablas, lingotes, tela, cuero y bloques (T2–T8, .0–.4). Dice dónde comprar cada material, dónde refinar y dónde vender.
 - **Crafteo**: lo mismo para armas, armaduras, secundarias, bolsas, capas, pociones, comida, monturas, herramientas y equipo de recolección (6.900+ recetas).
 
-En Refinado y Crafteo, al pulsar una fila se ve el desglose: ingredientes, ciudad de compra de cada uno, cantidad tras el retorno, tasa de estación, ingreso neto y la lista de la compra para la cantidad que quieras producir.
+- **Pesca**: para los 41 peces (16 comunes, 24 raros y el tiburón) indica si conviene **trocearlos o venderlos enteros**, las tres salsas de pescado (.1 Básica = 15 trozos + 1 alga, .2 Elaborada = 45 + 3, .3 Especial = 135 + 9) con su coste y profit, y el beneficio de los platos de pescado y de toda la comida que usa salsa (.1/.2/.3).
+
+En Refinado, Crafteo y Pesca, al pulsar una fila se ve el desglose: ingredientes, ciudad de compra de cada uno, cantidad tras el retorno, tasa de estación, ingreso neto y la lista de la compra para la cantidad que quieras producir.
 
 ### Cómo se calcula el profit
 
@@ -20,6 +22,8 @@ En Refinado y Crafteo, al pulsar una fila se ve el desglose: ingredientes, ciuda
 - **Mercado**: orden de venta = 2,5 % + impuesto (4 % premium, 8 % sin premium); venta instantánea = sólo impuesto; orden de compra = +2,5 %.
 - **Venta**: al precio actual, a la mejor orden de compra o al precio medio realmente vendido en los últimos 7 días. Se muestra cuántas unidades se venden al día en esa ciudad y se avisa si produces más de lo que se vende en una semana.
 - Precios de calidad normal. Los precios más antiguos que el límite elegido se ignoran.
+- En los rankings, los productos sin ventas en los últimos 7 días van detrás de los que sí se venden y se marcan como «precio dudoso» (evita anuncios absurdos que nadie compra).
+- **Pesca**: trozos por pez según el juego (comunes T1–T8: 1, 2, 3, 4, 6, 8, 10, 14; raros T3/T5/T7: 10, 20, 30; tiburón: 200). Trocear y hacer salsas no usan foco; su tasa de retorno es configurable (por defecto 15,25 % de ciudad real, 0 % en isla o refugio) porque las fuentes no coinciden. «Troceándolo» = trozos por pez × lo que más rinde un trozo (venderlo o hacer la mejor salsa) − tasa de estación, comparado con el neto de vender el pez entero.
 
 Especialidades de ciudad: Fort Sterling (tablas; martillos, lanzas, bastones sagrados, cascos de placas, túnicas de tela), Thetford (lingotes; mazas, bastones naturales y de fuego, chaquetas de cuero, capuchas de tela), Lymhurst (tela; espadas, arcos, bastones arcanos, capuchas y zapatos de cuero), Martlock (cuero; hachas, bastones, bastones de escarcha, botas de placas, secundarias), Bridgewatch (piedra; ballestas, dagas, bastones malditos, armaduras de placas, sandalias de tela), Caerleon (guanteletes, bastones cambiaformas, comida, herramientas y equipo de recolección), Brecilien (capas, bolsas, pociones).
 

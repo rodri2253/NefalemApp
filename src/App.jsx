@@ -2,6 +2,7 @@ import { useState } from 'react';
 import MarketTab from './tabs/MarketTab.jsx';
 import RefiningTab from './tabs/RefiningTab.jsx';
 import CraftingTab from './tabs/CraftingTab.jsx';
+import FishingTab from './tabs/FishingTab.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Para añadir una pestaña nueva: crea el componente en src/tabs y añádelo aquí
@@ -9,6 +10,7 @@ const TABS = [
   { id: 'market', label: 'Mercado', component: MarketTab },
   { id: 'refining', label: 'Refinado', component: RefiningTab },
   { id: 'crafting', label: 'Crafteo', component: CraftingTab },
+  { id: 'fishing', label: 'Pesca', component: FishingTab },
 ];
 const TAB_KEY = 'nefalem.tab';
 

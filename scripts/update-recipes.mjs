@@ -125,6 +125,32 @@ for (const [id, e] of index) {
   }
 }
 
+// --- Pesca ---
+// chop: idPez -> trozos de pescado que da (receta de T1_FISHCHOPS)
+// sauces: idSalsa -> [[ingrediente, cantidad], ...]
+// fish: idPez -> [tipo ('common'|'rare'|'boss'), valorObjeto]
+const chop = {};
+for (const req of index.get('T1_FISHCHOPS')?.reqs || []) {
+  const res = arr(req.craftresource);
+  if (res.length === 1) chop[res[0]['@uniquename']] = Number(req['@amountcrafted'] || 1);
+}
+const sauces = {};
+for (const lvl of [1, 2, 3]) {
+  const id = `T1_FISHSAUCE_LEVEL${lvl}`;
+  const req = index.get(id)?.reqs[0];
+  if (req) sauces[id] = arr(req.craftresource).map((r) => [r['@uniquename'], Number(r['@count'])]);
+}
+const fish = {};
+for (const id of Object.keys(chop)) {
+  const e = index.get(id);
+  const sub = e?.it['@shopsubcategory2'];
+  fish[id] = [sub === 'common' ? 'common' : sub === 'rare' ? 'rare' : 'boss', e?.itemvalue ?? 0];
+}
+if (Object.keys(chop).length < 40 || Object.keys(sauces).length !== 3) throw new Error('Datos de pesca incompletos');
+
 await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, JSON.stringify({ refine, craft }));
-console.log(`OK: ${Object.keys(refine).length} recetas de refinado y ${Object.keys(craft).length} de crafteo en public/recipes.json`);
+await writeFile(OUT, JSON.stringify({ refine, craft, fishing: { chop, sauces, fish } }));
+console.log(
+  `OK: ${Object.keys(refine).length} recetas de refinado, ${Object.keys(craft).length} de crafteo, ` +
+    `${Object.keys(fish).length} peces y ${Object.keys(sauces).length} salsas en public/recipes.json`
+);
