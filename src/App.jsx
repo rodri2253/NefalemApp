@@ -46,7 +46,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="brand-logo" />
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Escudo del gremio Proyecto Nefalem" className="brand-logo" />
           <div>
             <div className="brand-name">Nefalem App</div>
             <div className="brand-sub">Gremio Proyecto Nefalem · Albion Online</div>
@@ -76,7 +76,17 @@ export default function App() {
       </main>
       <footer className="footer">
         <div className="footer-support">
-          <span>¿Te ayuda Nefalem App? Es gratis y sin anuncios; si quieres apoyar su desarrollo, puedes invitarme a un café.</span>
+          <div className="credit">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="credit-logo" />
+            <div>
+              <div>
+                Creada por <strong>rodri2253</strong> · en el juego, <strong className="ign">cloeve</strong>
+              </div>
+              <div className="muted">
+                Es gratis y sin anuncios. Si te ayuda y quieres apoyar su desarrollo, puedes invitarme a un café.
+              </div>
+            </div>
+          </div>
           <KofiButton />
         </div>
         <div>
