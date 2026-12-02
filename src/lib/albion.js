@@ -161,6 +161,38 @@ export async function fetchPrices(server, ids, cities, quality, signal) {
   return out;
 }
 
+/**
+ * Historial de ventas reales (últimos `days` días, calidad normal).
+ * Devuelve id -> ciudad -> { avg (precio medio ponderado), perDay (unidades vendidas al día), sold, days }
+ */
+export async function fetchHistory(server, ids, cities, signal, days = 7) {
+  const out = {};
+  const CHUNK = 40;
+  const since = Date.now() - days * 86400000;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK);
+    const url =
+      `${SERVERS[server].host}/api/v2/stats/history/${chunk.map(encodeURIComponent).join(',')}.json` +
+      `?locations=${encodeURIComponent(cities.join(','))}&qualities=1&time-scale=24`;
+    const res = await fetch(url, { signal });
+    if (res.status === 429) throw new Error('Demasiadas peticiones a la API. Espera un minuto y vuelve a intentarlo.');
+    if (!res.ok) throw new Error(`Error de la API de historial (${res.status})`);
+    const data = await res.json();
+    for (const row of data) {
+      let sold = 0;
+      let value = 0;
+      for (const d of row.data || []) {
+        if (new Date(d.timestamp + 'Z').getTime() < since) continue;
+        sold += d.item_count;
+        value += d.avg_price * d.item_count;
+      }
+      if (!sold) continue;
+      (out[row.item_id] ||= {})[row.location] = { avg: value / sold, perDay: sold / days, sold, days };
+    }
+  }
+  return out;
+}
+
 export function formatSilver(n) {
   if (!n) return '—';
   return n.toLocaleString('es-ES');

@@ -8,7 +8,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "update-items": "node scripts/update-items.mjs"
+    "test": "node scripts/test-production.mjs",
+    "update-items": "node scripts/update-items.mjs",
+    "update-recipes": "node scripts/update-recipes.mjs",
+    "update-data": "node scripts/update-items.mjs && node scripts/update-recipes.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

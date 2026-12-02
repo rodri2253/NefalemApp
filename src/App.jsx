@@ -1,11 +1,26 @@
 import { useState } from 'react';
 import MarketTab from './tabs/MarketTab.jsx';
+import RefiningTab from './tabs/RefiningTab.jsx';
+import CraftingTab from './tabs/CraftingTab.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Para añadir una pestaña nueva: crea el componente en src/tabs y añádelo aquí
-const TABS = [{ id: 'market', label: 'Mercado', component: MarketTab }];
+const TABS = [
+  { id: 'market', label: 'Mercado', component: MarketTab },
+  { id: 'refining', label: 'Refinado', component: RefiningTab },
+  { id: 'crafting', label: 'Crafteo', component: CraftingTab },
+];
+const TAB_KEY = 'nefalem.tab';
 
 export default function App() {
-  const [active, setActive] = useState(TABS[0].id);
+  const [active, setActiveState] = useState(() => {
+    const saved = localStorage.getItem(TAB_KEY);
+    return TABS.some((t) => t.id === saved) ? saved : TABS[0].id;
+  });
+  const setActive = (id) => {
+    localStorage.setItem(TAB_KEY, id);
+    setActiveState(id);
+  };
   const Current = TABS.find((t) => t.id === active).component;
 
   return (
@@ -33,7 +48,9 @@ export default function App() {
         </nav>
       </header>
       <main className="content">
-        <Current />
+        <ErrorBoundary key={active}>
+          <Current />
+        </ErrorBoundary>
       </main>
       <footer className="footer">
         Precios aportados por la comunidad a través de{' '}

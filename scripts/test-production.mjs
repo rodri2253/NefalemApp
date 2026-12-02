@@ -1,0 +1,108 @@
+// Pruebas del motor de cálculo: node scripts/test-production.mjs
+import assert from 'node:assert/strict';
+import { productionBonus, returnRate, evaluate, DEFAULT_SETTINGS, specialtyCity } from '../src/lib/production.js';
+
+const pct = (x) => Math.round(x * 10000) / 100;
+let n = 0;
+const check = (name, fn) => {
+  fn();
+  n++;
+  console.log('  ✓', name);
+};
+
+console.log('Tasa de retorno (valores de referencia de las guías):');
+check('Refinado en ciudad sin bonus, sin foco = 15,25 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'refine', group: 'planks', city: 'Thetford', focus: false, daily: 0 }))), 15.25));
+check('Refinado en ciudad con bonus = 36,71 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'refine', group: 'planks', city: 'Fort Sterling', focus: false, daily: 0 }))), 36.71));
+check('Refinado en ciudad con bonus + foco = 53,92 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'refine', group: 'planks', city: 'Fort Sterling', focus: true, daily: 0 }))), 53.92));
+check('Refinado con bonus + foco + diario 20 = 57,81 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'refine', group: 'planks', city: 'Fort Sterling', focus: true, daily: 20 }))), 57.81));
+check('Crafteo espada en Lymhurst = 24,81 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'craft', group: 'weapons/sword', city: 'Lymhurst', focus: false, daily: 0 }))), 24.81));
+check('Crafteo espada en Lymhurst con foco = 47,92 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'craft', group: 'weapons/sword', city: 'Lymhurst', focus: true, daily: 0 }))), 47.92));
+check('Crafteo espada en Thetford con foco = 43,50 %', () =>
+  assert.equal(pct(returnRate(productionBonus({ kind: 'craft', group: 'weapons/sword', city: 'Thetford', focus: true, daily: 0 }))), 43.5));
+
+console.log('Ciudades de especialidad:');
+check('Armadura de placas -> Bridgewatch', () => assert.equal(specialtyCity('craft', 'armors/plate_armor'), 'Bridgewatch'));
+check('Casco de placas -> Fort Sterling', () => assert.equal(specialtyCity('craft', 'head/plate_helmet'), 'Fort Sterling'));
+check('Escudos -> Martlock', () => assert.equal(specialtyCity('craft', 'offhands/shieldtype'), 'Martlock'));
+check('Bolsas -> Brecilien', () => assert.equal(specialtyCity('craft', 'bags/bags'), 'Brecilien'));
+check('Lingotes -> Thetford', () => assert.equal(specialtyCity('refine', 'metalbars'), 'Thetford'));
+check('Monturas -> sin especialidad', () => assert.equal(specialtyCity('craft', 'mounts/basemounts'), null));
+
+console.log('Cálculo completo (precios inventados):');
+const now = new Date().toISOString().slice(0, 19);
+const p = (sell, buy) => ({ sell, sellDate: now, buy, buyDate: now });
+const prices = {
+  T4_METALBAR: { Thetford: p(100, 90), Lymhurst: p(120, 80) },
+  T4_LEATHER: { Martlock: p(200, 150), Lymhurst: p(180, 100) },
+  T4_MAIN_SWORD: { Lymhurst: p(10000, 7000), Caerleon: p(12000, 6000), 'Black Market': p(0, 9000) },
+  T4_ARTEFACT_X: { Caerleon: p(5000, 1000) },
+};
+const settings = { ...DEFAULT_SETTINGS, stationFee: 500, premium: true, focus: false, daily: 0 };
+const sword = ['weapons/sword', 1, 1286, 384, 0, [['T4_METALBAR', 16, 1], ['T4_LEATHER', 8, 1]]];
+const r = evaluate('craft', 'T4_MAIN_SWORD', sword, prices, settings);
+const rrr = 33 / 133;
+const expectedMat = 16 * 100 * (1 - rrr) + 8 * 180 * (1 - rrr);
+const expectedFee = 384 * 0.1125 * 5; // 216 (ejemplo de albiondatabase)
+const expectedNet = 12000 * (1 - 0.025 - 0.04);
+check('Ciudad automática = Lymhurst', () => assert.equal(r.city, 'Lymhurst'));
+check('Compra metal en Thetford (más barato)', () => assert.equal(r.ingredients[0].buy.city, 'Thetford'));
+check('Compra cuero en Lymhurst (más barato)', () => assert.equal(r.ingredients[1].buy.city, 'Lymhurst'));
+check('Tasa de estación = 216', () => assert.equal(r.stationFee, expectedFee));
+check('Coste de materiales con retorno', () => assert.ok(Math.abs(r.matCost - expectedMat) < 1e-6));
+check('Vende en Caerleon (orden de venta, mejor neto)', () => assert.equal(r.sell.city, 'Caerleon'));
+check('Profit = neto - materiales - tasa', () => assert.ok(Math.abs(r.profit - (expectedNet - expectedMat - expectedFee)) < 1e-6));
+
+const r2 = evaluate('craft', 'T4_MAIN_SWORD', sword, prices, { ...settings, sellMode: 'instant', premium: false });
+check('Venta instantánea sin premium: Mercado Negro 9000 × 0,92', () => {
+  assert.equal(r2.sell.city, 'Black Market');
+  assert.ok(Math.abs(r2.sell.net - 9000 * 0.92) < 1e-6);
+});
+
+const r3 = evaluate('craft', 'T4_MAIN_SWORD', sword, prices, { ...settings, buyMode: 'order' });
+check('Compra con orden: metal 80 × 1,025 en Lymhurst (orden más baja)', () => {
+  assert.equal(r3.ingredients[0].buy.city, 'Lymhurst');
+  assert.ok(Math.abs(r3.ingredients[0].buy.unit - 82) < 1e-9);
+});
+
+const art = ['weapons/axe', 1, 1715, 1280, 0, [['T4_METALBAR', 20, 1], ['T4_ARTEFACT_X', 1, 0]]];
+const r4 = evaluate('craft', 'T4_2H_X', art, { ...prices, T4_2H_X: { Martlock: p(30000, 0) } }, settings);
+check('El artefacto no se devuelve', () => {
+  assert.equal(r4.ingredients[1].effective, 1);
+  assert.equal(r4.ingredients[1].cost, 5000);
+});
+
+const stale = { T4_METALBAR: { Thetford: { sell: 1, sellDate: '2020-01-01T00:00:00', buy: 0, buyDate: null } } };
+const r5 = evaluate('craft', 'T4_MAIN_SWORD', sword, stale, settings);
+check('Precios antiguos se ignoran -> faltan precios, sin profit', () => {
+  assert.equal(r5.missing, true);
+  assert.equal(r5.profit, null);
+});
+
+const potion = ['consumables/potions', 5, 768, 4320, 0, [['T4_METALBAR', 10, 1]]];
+const r6 = evaluate('craft', 'T6_POT', potion, { ...prices, T6_POT: { Brecilien: p(1000, 0) } }, settings);
+check('Pociones: 5 unidades por fabricación, profit por unidad = profit / 5', () => {
+  assert.equal(r6.city, 'Brecilien');
+  assert.ok(Math.abs(r6.profitPerUnit - r6.profit / 5) < 1e-9);
+  assert.ok(Math.abs(r6.revenue - 5 * 1000 * 0.935) < 1e-9);
+});
+
+const hist = { T4_MAIN_SWORD: { Lymhurst: { avg: 11000, perDay: 30 }, Caerleon: { avg: 9000, perDay: 4 } } };
+const r7 = evaluate('craft', 'T4_MAIN_SWORD', sword, prices, { ...settings, sellMode: 'history' }, hist);
+check('Precio medio 7 días: vende en Lymhurst a 11000 × 0,935, con volumen', () => {
+  assert.equal(r7.sell.city, 'Lymhurst');
+  assert.ok(Math.abs(r7.sell.net - 11000 * 0.935) < 1e-9);
+  assert.equal(r7.sell.perDay, 30);
+});
+check('Precio actual también informa del volumen de esa ciudad', () => {
+  const r8 = evaluate('craft', 'T4_MAIN_SWORD', sword, prices, settings, hist);
+  assert.equal(r8.sell.city, 'Caerleon');
+  assert.equal(r8.sell.perDay, 4);
+});
+
+console.log(`\n${n} pruebas superadas`);
